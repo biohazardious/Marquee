@@ -58,6 +58,9 @@ class Config:
     cabinet_controls: list = field(default_factory=list)
     max_buttons: int = 0
     cabinet_screen: str = "any"
+    # "categorised" (Genre/Category/ folders) or "flat" (every game at the top, the
+    # special folders kept). See marquee.layout.
+    library_layout: str = "categorised"
 
     # The MAME version the source romset is. Chosen once and remembered; both the XML
     # and the catlist are then fetched for exactly this release.
@@ -211,6 +214,8 @@ def read_settings_file(path):
                               f"not '{values['max_buttons']}'.") from error
     if values.get("cabinet_screen"):
         config.cabinet_screen = values["cabinet_screen"].strip().lower()
+    if values.get("library_layout"):
+        config.library_layout = values["library_layout"].strip().lower()
     _check_choices(config, path)
 
     for key, fallback in (("parents_only", False),
@@ -250,6 +255,10 @@ def _check_choices(config, path):
                                      catalog.REGIONS)
     config.cabinet_controls = canon("cabinet_controls", config.cabinet_controls,
                                     [key for key, _label, _kinds in catalog.CONTROL_GROUPS])
+    from .layout import LAYOUTS
+    if config.library_layout not in LAYOUTS:
+        raise ConfigError(f"'library_layout' in {path} is one of {', '.join(LAYOUTS)}, "
+                          f"not '{config.library_layout}'.")
     if config.cabinet_screen not in catalog.SCREENS:
         raise ConfigError(f"'cabinet_screen' in {path} is one of "
                           f"{', '.join(catalog.SCREENS)}, not '{config.cabinet_screen}'.")
@@ -294,6 +303,11 @@ chd_dir = {chd_dir}
 copy_path = {copy_path}
 {overrides}
 mame_version = {mame_version}
+
+; How the library is laid out: categorised (Genre/Category/ folders) or flat (every
+; game at the top, as MAME and RetroArch read it; the adult and console folders stay).
+; Changing it is a transfer of renames, nothing is copied again.
+library_layout = {library_layout}
 
 allow_mature = {allow_mature}
 mature_rom_folder = {mature_rom_folder}
@@ -441,6 +455,7 @@ def write_settings_file(path, config):
         cabinet_screen=config.cabinet_screen or "any",
         write_gamelist=config.write_gamelist, copy_artwork=config.copy_artwork,
         mame_version=config.mame_version or "",
+        library_layout=config.library_layout or "categorised",
         blacklist_genres=_format_list(config.blacklist_genres),
         blacklist_categories=_format_list(config.blacklist_categories),
         blacklist_roms=_format_list(config.blacklist_roms),

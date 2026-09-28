@@ -8,7 +8,7 @@ import configparser
 import os
 import re
 
-from . import sources
+from . import layout, sources
 from .reporting import Reporter
 
 # Descriptions look like "Foo (prototype)", "Foo (Japan, proto)", "Foo (beta 2)". The
@@ -463,7 +463,16 @@ def folder_name(category, mature_folder="ZZ-Adult"):
 
 
 def folder_namer(config):
-    """The folder_name callable the planner expects, bound to a Config."""
+    """The folder_name callable the planner expects, bound to a Config.
+
+    In the flat layout every game goes to the library's top -- but an adult title
+    still goes to the adult folder, which is what keeps it out of a frontend's sight.
+    """
+    flat = getattr(config, "library_layout", layout.CATEGORISED) == layout.FLAT
+
     def namer(category):
-        return folder_name(category, config.mature_rom_folder)
+        folder, is_mature = folder_name(category, config.mature_rom_folder)
+        if flat:
+            folder = config.mature_rom_folder if is_mature else ""
+        return folder, is_mature
     return namer

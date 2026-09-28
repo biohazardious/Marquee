@@ -83,6 +83,20 @@ class FetchesMixin:
         except OSError:
             pass
 
+    def still_fetching(self, infohash):
+        """The file indices on this torrent that a download not yet finished asked for."""
+        wanted = set()
+        with self._task_lock:
+            jobs = self._read_fetches()
+        for job in jobs:
+            if job.get("completed_at"):
+                continue
+            for part in job.get("parts", ()):
+                if (part.get("infohash") or "").lower() == (infohash or "").lower():
+                    wanted.update(entry["index"] for entry in part.get("files", ())
+                                  if isinstance(entry.get("index"), int))
+        return wanted
+
     def record_fetch(self, parts, label):
         """Remember a download that has just been started. `parts` carry `_record`."""
         records = [part.pop("_record") for part in parts if part.get("_record")]

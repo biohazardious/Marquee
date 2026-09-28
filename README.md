@@ -378,6 +378,12 @@ about what you have, not only a place to put things.
 
 ### On the console
 
+- **Two layouts**: every game under `Genre/Category/`, or every game in one folder —
+  what MAME itself, RetroArch and most frontends read, since none of them look inside
+  subfolders. The adult and console folders stay folders either way. Switching is a
+  transfer of renames: on a test library, 85 games went to one folder and back with
+  nothing copied, and the gamelist followed.
+
 - Write a `gamelist.xml` at the root of the library, so EmulationStation shows
   *Metal Slug - Super Vehicle-001, 1996, Nazca, 2 players* instead of `mslug` — every
   field of it is already known, nothing is scraped

@@ -9,6 +9,10 @@ copy_path = /path/to/your/library
 
 mame_version = 
 
+; How the library is laid out: categorised (Genre/Category/ folders) or flat (every
+; game at the top, as MAME and RetroArch read it; the adult and console folders stay).
+library_layout = categorised
+
 allow_mature = True
 mature_rom_folder = ZZ-Adult
 

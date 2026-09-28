@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 from . import art, sources
 from .errors import MarqueeError
+from .layout import library_path
 from .reporting import Reporter
 
 NAME = "gamelist.xml"
@@ -56,7 +57,7 @@ def _release_date(year):
 def entry(item, image=None):
     """One <game> element for a planned machine."""
     game = ET.Element("game")
-    _text(game, "path", f"./{item.folder}/{item.name}.zip")
+    _text(game, "path", "./" + library_path(item.folder, f"{item.name}.zip"))
     _text(game, "name", item.description)
     _text(game, "desc", _describe(item))
     _text(game, "releasedate", _release_date(item.year))

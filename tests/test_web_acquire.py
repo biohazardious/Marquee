@@ -898,6 +898,21 @@ class TestDownloadSelection:
         assert answer["machines"] >= 1
         assert client.started == []
 
+    def test_a_second_download_does_not_cancel_the_first(self, wired):
+        """Found in a sandbox run: "Download" on galaga, then on donkey kong, and the
+        galaga zips never arrived. The second call narrowed the torrent to its own
+        games plus what was already complete -- and galaga was still on its way."""
+        base, app, _client = wired
+        first, second = "galaga", "dkong"
+        client = FakeClient([first, second], present=False)
+        app.client = lambda overrides=None: client
+        post(base, "/api/missing/fetch", {"machines": [first]})
+        post(base, "/api/missing/fetch", {"machines": [second]})
+        infohash = "b3" + "0" * 38
+        selected = {entry["path"].rsplit("/", 1)[-1] for entry in client.files(infohash)
+                    if entry["priority"] > 0}
+        assert f"{first}.zip" in selected and f"{second}.zip" in selected
+
     def test_pricing_a_set_it_had_to_add_leaves_it_narrowed_and_stopped(self, wired):
         """Otherwise anyone who presses play in qBittorrent gets all 1.3 TB.
 

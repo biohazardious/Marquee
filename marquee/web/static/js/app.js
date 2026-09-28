@@ -728,7 +728,7 @@ function dirty() {
     && path('console_mame_version') && path('version_mismatch_folder')
     && path('missing_rom_folder')
     && flag('allow_mature') && flag('parents_only') && ordered('preferred_regions')
-    && list('cabinet_controls') && path('cabinet_screen')
+    && list('cabinet_controls') && path('cabinet_screen') && path('library_layout')
     && (form.max_buttons === undefined || Number(built.max_buttons || 0) === Number(form.max_buttons))
     && list('blacklist_genres') && list('blacklist_categories')
     && list('blacklist_roms') && list('ignore_paths'));

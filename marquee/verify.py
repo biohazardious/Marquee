@@ -14,6 +14,7 @@ import hashlib
 import os
 import zipfile
 
+from .layout import library_path
 from .reporting import Reporter
 
 # Every ROM the release says it should hold is there, with the right CRC.
@@ -260,7 +261,7 @@ def check_library(items, manifests, root, reporter=None, should_continue=None,
         if should_continue and not should_continue():
             reporter.warn(f"Stopped after {position - 1:,} of {total:,}.")
             break
-        here = where.get(item.name) or f"{item.folder}/{item.name}.zip"
+        here = where.get(item.name) or library_path(item.folder, f"{item.name}.zip")
         path = here if opener else os.path.join(root, here.replace("/", os.sep))
         state, detail = check(path, manifests.get(item.name), opener)
         item.rom_state = state

@@ -23,7 +23,7 @@ FORMAT = 1
 MAX_HISTORY = 20
 
 SETTING_KEYS = ("allow_mature", "mature_rom_folder", "blacklist_genres",
-                "blacklist_categories", "blacklist_roms", "parents_only", "preferred_regions",
+                "blacklist_categories", "blacklist_roms", "parents_only", "preferred_regions", "library_layout",
                 "cabinet_controls", "max_buttons", "cabinet_screen")
 
 # Records of libraries on a share, by destination, as last read or written through a

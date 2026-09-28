@@ -44,6 +44,7 @@ class TestReadWrite:
             "blacklist_genres": ["Casino"],
             "blacklist_categories": ["Maze / Misc."],
             "blacklist_roms": ["pong"], "parents_only": False, "preferred_regions": [],
+            "library_layout": "categorised",
             "cabinet_controls": [], "max_buttons": 0, "cabinet_screen": "any"}
 
     def test_history_records_the_upgrade(self, tmp_path):

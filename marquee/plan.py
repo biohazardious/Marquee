@@ -11,6 +11,7 @@ import shutil
 from dataclasses import dataclass, field
 
 from . import backends, verify
+from .layout import library_path
 
 
 @dataclass
@@ -140,10 +141,10 @@ class PlannedItem:
         library should hold, which is what lets an existing library be recognised
         rather than mistaken for thousands of files nobody wants.
         """
-        yield f"{self.folder}/{self.name}.zip"
+        yield library_path(self.folder, f"{self.name}.zip")
         holder = self.chd_name or self.name
         for disk in self.disks:
-            yield f"{self.disk_folder or self.folder}/{holder}/{disk}.chd"
+            yield library_path(self.disk_folder or self.folder, holder, f"{disk}.chd")
 
     @property
     def rom_to_fetch(self):
@@ -153,7 +154,7 @@ class PlannedItem:
             # pong, breakout, rebound, pongd: on the Wanted page for ever otherwise.
             return False
         if self.compared:
-            return f"{self.folder}/{self.name}.zip" in self.unsettled
+            return library_path(self.folder, f"{self.name}.zip") in self.unsettled
         return self.rom_source is None
 
     @property
@@ -177,10 +178,10 @@ class PlannedItem:
         already there instead of blindly re-copying.
         """
         if self.rom_source:
-            yield self.rom_source, f"{self.folder}/{self.name}.zip", self.rom_bytes
+            yield self.rom_source, library_path(self.folder, f"{self.name}.zip"), self.rom_bytes
         for source, size in zip(self.chd_sources, self.chd_sizes):
-            yield (source, f"{self.disk_folder or self.folder}/{self.chd_name}/"
-                           f"{os.path.basename(source)}", size)
+            yield (source, library_path(self.disk_folder or self.folder, self.chd_name,
+                                        os.path.basename(source)), size)
 
 
 @dataclass

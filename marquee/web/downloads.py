@@ -643,7 +643,11 @@ class DownloadsMixin:
             return part
 
         if ours:
-            result = client.narrow(infohash, chosen.indices)
+            # Plus what an earlier download on this torrent is still fetching: the
+            # rule keeps complete files and this call's own, and a second Download
+            # while the first was on its way used to drop the first to priority 0.
+            keep = set(chosen.indices) | self.still_fetching(infohash)
+            result = client.narrow(infohash, sorted(keep))
             part["selected"] = result["selected"]
             part["skipped"] = result["skipped"]
             part["kept_complete"] = result["kept_complete"]

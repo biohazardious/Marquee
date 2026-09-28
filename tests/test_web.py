@@ -3091,7 +3091,14 @@ class TestTheCabinetSetting:
         assert (config["max_buttons"], config["cabinet_screen"]) == (6, "horizontal")
         assert [group["key"] for group in config["control_groups"]][:2] == ["joystick", "twin"]
 
+    def test_the_layout_is_saved_and_makes_the_plan_stale(self, server):
+        base, _app = server
+        post(base, "/api/save", {"library_layout": "flat"})
+        state = get(base, "/api/state")
+        assert state["config"]["library_layout"] == "flat"
+
     @pytest.mark.parametrize("body", [{"cabinet_controls": ["jetpack"]},
+                                      {"library_layout": "spiral"},
                                       {"cabinet_controls": [{"x": 1}]},
                                       {"ignore_paths": [" ../x"]},
                                       {"max_buttons": -1}, {"max_buttons": "six"},

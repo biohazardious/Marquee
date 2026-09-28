@@ -5,6 +5,8 @@ is why it lives apart from the Job that builds one.
 """
 import itertools
 
+import posixpath
+
 from .. import backends, catalog, sync, verify
 from ..plan import _leaf_label, human_bytes
 
@@ -363,7 +365,7 @@ FETCH = "fetch"
 CHANGES = (
     (sync.NEW, "Copy over", "games the library does not have yet"),
     (sync.UPDATE, "Replace", "there already, but not what this release says it is"),
-    (sync.MOVE, "Move", "the same file, in a folder this release no longer uses \u2014 "
+    (sync.MOVE, "Move", "the same file, in a folder the plan no longer puts it in \u2014 "
                         "renamed, never re-copied"),
     (sync.ORPHAN, "Delete", "in the library, wanted by nothing \u2014 left alone unless "
                             "you ask for them to go"),
@@ -504,7 +506,7 @@ def _change_rows(plan, report, kind, needle, index, wanted, version=""):
     """The rows for one kind: games for everything the plan owns, files for orphans."""
     actions = [action for action in report.actions if action.kind == kind]
     if kind == sync.ORPHAN:
-        headed_for = {action.machine: action.relpath.rsplit("/", 1)[0]
+        headed_for = {action.machine: posixpath.dirname(action.relpath)
                       for action in report.actions
                       if action.machine and action.kind in (sync.NEW, sync.UPDATE)}
         disks = _disk_owners(plan)
@@ -520,7 +522,7 @@ def _change_rows(plan, report, kind, needle, index, wanted, version=""):
             rows.append({"kind": kind, "path": action.relpath,
                          "name": action.relpath.rsplit("/", 1)[-1],
                          "description": description, "why": why,
-                         "folder": action.relpath.rsplit("/", 1)[0],
+                         "folder": posixpath.dirname(action.relpath),
                          "files": 1, "bytes": action.size,
                          "bytes_human": human_bytes(action.size)})
         return rows
@@ -539,7 +541,7 @@ def _change_rows(plan, report, kind, needle, index, wanted, version=""):
         row = {"kind": kind, "name": name or "", "description": description,
                "category": item.category if item else "",
                "genre": item.genre if item else "",
-               "folder": item.folder if item else mine[0].relpath.rsplit("/", 1)[0],
+               "folder": item.folder if item else posixpath.dirname(mine[0].relpath),
                "files": len(mine), "bytes": weight,
                "bytes_human": human_bytes(weight),
                "paths": [action.relpath for action in mine[:8]],
@@ -998,6 +1000,8 @@ def built_from(config):
         "cabinet_controls": sorted(config.cabinet_controls or []),
         "max_buttons": config.max_buttons or 0,
         "cabinet_screen": config.cabinet_screen or "any",
+        # Where every game goes: changing it has to say the plan is out of date.
+        "library_layout": config.library_layout or "categorised",
         "mature_rom_folder": config.mature_rom_folder or "",
         # Which folder a game the console cannot run is filed under.
         "console_mame_version": config.console_mame_version or "",
@@ -1162,7 +1166,8 @@ def _folder_totals(plan):
     """Top-level destination folders with their size, biggest first."""
     totals = {}
     for item in plan.items:
-        top = item.folder.split("/")[0]
+        # The all-in-one layout keeps most games at the top, which has no name.
+        top = item.folder.split("/")[0] or "(library top)"
         entry = totals.setdefault(top, {"name": top, "machines": 0, "bytes": 0})
         entry["machines"] += 1
         entry["bytes"] += item.total_bytes

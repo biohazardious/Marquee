@@ -862,7 +862,7 @@ export async function open(name) {
         fact('On the console', consoleText(m)),
         fact('Parent', m.parent ? el('a', { href: '#', text: m.parent,
           onclick: (event) => { event.preventDefault(); open(m.parent); } }) : ''),
-        fact(m.left_out ? 'Would go to' : 'Goes to', el('span', { class: 'mono', text: m.folder })),
+        fact(m.left_out ? 'Would go to' : 'Goes to', el('span', { class: 'mono', text: m.folder || 'the library’s top' })),
         // A game nothing has priced yet reads 0 B, which is not its size.
         fact('Total size', m.bytes ? m.bytes_human : ''),
         fact('Signature', el('span', { class: 'mono dim', text: m.signature })),

@@ -53,6 +53,7 @@ export function values() {
     cabinet_controls: $('cabinetControls') ? [...cabinetHave] : undefined,
     max_buttons: $('max_buttons') ? Number($('max_buttons').value) : undefined,
     cabinet_screen: read('cabinet_screen'),
+    library_layout: read('library_layout'),
     write_gamelist: checked('write_gamelist'),
     copy_artwork: checked('copy_artwork'),
     allow_mature: checked('allow_mature'),
@@ -120,6 +121,23 @@ function folderField(id, label, note, value, { testable = false } = {}) {
       el('button', { class: 'btn sm', text: 'Browse', onclick: browse }),
       testable ? el('button', { class: 'btn sm', text: 'Test', onclick: test }) : null),
     result);
+}
+
+/* Genre/Category folders, or every game at the top. Switching is not a copy: the
+   next transfer renames each file into place, and the Transfer page says how many
+   before anything moves. */
+function layoutField(config) {
+  const saved = config.library_layout || 'categorised';
+  const select = el('select', { id: 'library_layout' },
+    [['categorised', 'Genre / Category folders'], ['flat', 'All games in one folder']]
+      .map(([value, text]) => el('option', { value, text, selected: saved === value })));
+  return el('label', { class: 'fld' },
+    el('span', {}, 'Library layout', el('em', { text: ' — how games are filed in the library' })),
+    select,
+    el('div', { class: 'hint', text:
+      'One folder is what MAME itself, RetroArch and most frontends read. The adult and '
+      + '“needs a newer MAME” folders stay folders either way. Changing this moves the '
+      + 'files already there on the next transfer — renames only, nothing is copied again.' }));
 }
 
 /* The release the romset is. Nothing else on this page matters as much: the XML and
@@ -208,6 +226,7 @@ export function render() {
         folderField('chd_dir', 'CHD folder', 'one subfolder per machine — leave empty to use the ROM folder', config.chd_dir),
         folderField('copy_path', 'Library', 'local path, or smb://host/share/path — Test reaches it',
           config.copy_path, { testable: true }),
+        layoutField(config),
         el('label', { class: 'fld' },
           el('span', {}, 'MAME release', el('em', { text: ' — the XML and catlist are fetched for exactly this version' })),
           el('div', { id: 'mameVersionBox' })),

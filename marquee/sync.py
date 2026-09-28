@@ -11,6 +11,7 @@ import posixpath
 from dataclasses import dataclass, field
 
 from . import verify
+from .layout import library_path
 
 # What a run can do with one file.
 NEW = "new"          # not there at all
@@ -114,7 +115,7 @@ def _known_wrong(item, relpath):
     # The zip's own verdict: a damaged disk makes the machine `damaged` without saying
     # anything about the zip beside it.
     state = getattr(item, "rom_state", None) or item.state
-    return state in REPLACE_STATES and relpath == f"{item.folder}/{item.name}.zip"
+    return state in REPLACE_STATES and relpath == library_path(item.folder, f"{item.name}.zip")
 
 
 def _elsewhere(unclaimed, remaining, basename):
@@ -244,7 +245,8 @@ def compare(plan, existing):
         # for the right bytes, and "Check the library" found problems nothing fixed.
         refetch = set()
         for relpath in paths:
-            if getattr(item, "romless", False) and relpath == f"{item.folder}/{item.name}.zip":
+            if getattr(item, "romless", False) \
+                    and relpath == library_path(item.folder, f"{item.name}.zip"):
                 # Nothing to have: the machine has no ROMs, and no set carries a zip.
                 found += 1
                 claimed.add(relpath)

@@ -14,6 +14,7 @@ from . import (backends, catalog, console, fetch, gamelist, ignore, manifest,
                plan as planning, sources, sync)
 from .errors import (ConfigError, LibraryUnreachable, MarqueeError, SourceNotFoundError,
                      VersionMismatchError)
+from .layout import library_path
 from .reporting import Reporter
 
 PACKAGE_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -504,7 +505,7 @@ def _file_by_console(built, config, resolution, options, reporter):
             continue
         kind, lacking = verdict
         item.console, item.console_detail = kind, lacking
-        item.folder = f"{console.folder_for(kind, config)}/{item.folder}"
+        item.folder = library_path(console.folder_for(kind, config), item.folder)
         summary[kind] += 1
     # A merged set keeps a clone's disk in its parent's folder. When only one of the
     # two was filed apart, the disk stays where the parent has it: sfiii2a went under

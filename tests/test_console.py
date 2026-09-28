@@ -113,6 +113,17 @@ class TestAPlan:
         paths = [relpath for _source, relpath, _size in items["goodgame"].files()]
         assert paths == ["ZZ-Missing-ROM/Maze/Misc/goodgame.zip"]
 
+    def test_in_the_flat_layout_they_are_still_filed_apart(self, planned):
+        # The console's folders stay folders: that is what keeps a frontend from
+        # listing a game the console's MAME cannot start.
+        items, _resolution, _reporter = planned(console_mame_version="0.250",
+                                                library_layout="flat")
+        assert items["dotgame"].folder == "ZZ-Version-Mismatch"
+        assert items["goodgame"].folder == "ZZ-Missing-ROM"
+        assert items["impgame"].folder == ""
+        paths = [relpath for _source, relpath, _size in items["goodgame"].files()]
+        assert paths == ["ZZ-Missing-ROM/goodgame.zip"]
+
     def test_renamed_folders_are_used(self, planned):
         items, _resolution, _reporter = planned(console_mame_version="0.250",
                                                 version_mismatch_folder="Later")

@@ -157,6 +157,7 @@ class SettingsMixin:
             "cabinet_controls": config.cabinet_controls,
             "max_buttons": config.max_buttons or 0,
             "cabinet_screen": config.cabinet_screen or "any",
+            "library_layout": config.library_layout or "categorised",
             "control_groups": [{"key": key, "label": label, "types": list(kinds)}
                                for key, label, kinds in catalog.CONTROL_GROUPS],
             "settings_path": self.settings_path,
@@ -239,6 +240,11 @@ class SettingsMixin:
             if isinstance(buttons, bool) or not isinstance(buttons, int) or buttons < 0:
                 raise MarqueeError("max_buttons should be a number, 0 for any.")
             overrides["max_buttons"] = buttons
+        if body.get("library_layout") is not None:
+            from ..layout import LAYOUTS
+            if body["library_layout"] not in LAYOUTS:
+                raise MarqueeError(f"library_layout is one of {', '.join(LAYOUTS)}.")
+            overrides["library_layout"] = body["library_layout"]
         if body.get("cabinet_screen") is not None:
             if body["cabinet_screen"] not in catalog.SCREENS:
                 raise MarqueeError(f"cabinet_screen is one of {', '.join(catalog.SCREENS)}.")
