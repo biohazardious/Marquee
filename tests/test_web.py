@@ -2974,8 +2974,8 @@ class TestPlanningAgainOnceTheLibraryAnswers:
         _base, app = server
 
         def work():
-            catalogue = ["a machine"] * 1000        # noqa: F841 - a frame worth holding
-            raise LibraryUnreachable("gone") from OSError("no route")
+            catalogue = ["a machine"] * 1000        # a frame worth holding on to
+            raise LibraryUnreachable(f"gone, {len(catalogue)} planned") from OSError("no route")
         app.job._run(work, "planning", "planned")
         assert app.job.failure.__traceback__ is None and app.job.failure.__cause__ is None
         assert app.job.awaiting_library
