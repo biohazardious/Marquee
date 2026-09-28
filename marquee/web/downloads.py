@@ -112,6 +112,26 @@ class DownloadsMixin:
                 "category_path": category_path, "default_path": info.get("save_path") or "",
                 "found_by_name": found_by_name}
 
+    def client_paths(self, body=None):
+        """Every folder qBittorrent uses, as qBittorrent names them.
+
+        The left side of a remote path mapping is a path in *qBittorrent's* world,
+        which nobody on this side can browse. It is also one qBittorrent already
+        knows: its default folder, a category's folder, where a torrent sits. So the
+        page offers those to pick from instead of a textarea to type one into.
+        """
+        try:
+            client = self.client(body or {})
+            info = client.test()
+            found = {info.get("save_path") or ""}
+            found.update((entry or {}).get("savePath") or ""
+                         for entry in (client.categories() or {}).values())
+            found.update(entry.get("save_path") or "" for entry in (client.status() or []))
+        except MarqueeError as error:
+            return {"paths": [], "error": str(error)}
+        paths = sorted({path.rstrip("/") or "/" for path in found if path})
+        return {"paths": paths, "error": None}
+
     @staticmethod
     def _category_path(client):
         try:

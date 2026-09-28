@@ -51,6 +51,8 @@ class PlannedItem:
     emulation: str = ""
     savestate: str = ""
     features: list = field(default_factory=list)
+    # bestgames.ini's score, 10 to 100, or 0 for a game it does not rate (most of them).
+    rating: int = 0
     # Filed under the adult folder. Kept on the item so the library can be filtered by
     # it without re-deriving the rule from the category string.
     mature: bool = False
@@ -422,6 +424,8 @@ def build(mame_list, rom_dir, chd_dir, folder_for, allow_mature, progress=None,
                            emulation=info.get("emulation", ""),
                            savestate=info.get("savestate", ""),
                            features=info.get("features") or [],
+                           rating=info.get("rating", 0),
+                           reason=info.get("set_aside", ""),
                            mature=is_mature)
 
         rom_path = os.path.join(rom_dir, name + ".zip")
@@ -485,7 +489,7 @@ def build(mame_list, rom_dir, chd_dir, folder_for, allow_mature, progress=None,
         # versions set aside by parents_only carry `excluded` too, but they say nothing
         # about the category -- and clones sort after their parents, so the last word
         # used to be theirs and most categories read as excluded.
-        if not info.get("clone_of_kept"):
+        if not info.get("set_aside"):
             verdict = bool(info.get("excluded"))
             leaf["excluded"] = (verdict if leaf["excluded"] is None
                                 else leaf["excluded"] and verdict)

@@ -2892,3 +2892,65 @@ class TestPlanningAgainOnceTheLibraryAnswers:
         wait_for(app.job, "error")
         assert isinstance(app.job.failure, LibraryUnreachable)
         assert get(base, "/api/missing")["waiting"] is True
+
+
+class TestPreferredRegions:
+    def test_saved_in_order_and_reported_back(self, server):
+        base, app = server
+        post(base, "/api/save", {"preferred_regions": ["USA", "World", "Europe", "USA"]})
+        payload = get(base, "/api/state")["config"]
+        assert payload["preferred_regions"] == ["USA", "World", "Europe"]
+        assert "Japan" in payload["regions"]
+
+    def test_a_region_nobody_knows_is_refused(self, server):
+        base, _app = server
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post(base, "/api/save", {"preferred_regions": ["Atlantis"]})
+        assert "Atlantis" in json.loads(error.value.read())["error"]
+
+
+class PathsClient:
+    """Just enough of qBittorrent to say which folders it knows about."""
+
+    def test(self):
+        return {"app_version": "v5.1", "api_version": "2.11", "save_path": "/data/torrents"}
+
+    def categories(self):
+        return {"marquee": {"savePath": "/data/torrents/marquee"},
+                "movies": {"savePath": ""}}
+
+    def status(self, infohashes=None, category=None):
+        return [{"hash": "a", "category": "marquee", "save_path": "/data/torrents/marquee",
+                 "content_path": "/data/torrents/marquee/MAME 0.289 ROMs (non-merged)"},
+                {"hash": "b", "category": "", "save_path": "/data/other"},
+                {"hash": "c", "category": "", "save_path": "/data/other/"}]
+
+
+class TestTheClientsFolders:
+    """Remote path mappings pick qBittorrent's side from the folders it already uses,
+    rather than asking for a path typed from memory in a textarea."""
+
+    def test_every_folder_the_client_uses_once_each(self, server):
+        base, app = server
+        app.client = lambda overrides=None: PathsClient()
+        answer = post(base, "/api/client/paths", {})
+        assert answer["paths"] == ["/data/other", "/data/torrents", "/data/torrents/marquee"]
+
+    def test_no_client_says_so_rather_than_failing(self, server):
+        base, _app = server
+        answer = post(base, "/api/client/paths", {})
+        assert answer["paths"] == [] and answer["error"]
+
+
+class TestSavingStructuredSettings:
+    def test_a_mapping_without_both_sides_is_refused(self, server):
+        base, _app = server
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post(base, "/api/save", {"remote_path_mappings": "/data/torrents"})
+        assert "remote -> local" in json.loads(error.value.read())["error"]
+
+    def test_a_pattern_that_climbs_out_of_the_library_is_refused(self, server):
+        base, _app = server
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post(base, "/api/save", {"ignore_paths": ["../etc/passwd"]})
+        assert ".." in json.loads(error.value.read())["error"]

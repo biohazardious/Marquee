@@ -223,34 +223,151 @@ def categorize(mame_list, catlist, config, reporter=None):
     return mame_list
 
 
-def collapse_clones(mame_list, reporter=None):
-    """One game, one ROM: keep the parent of each family and drop its other versions.
+# Regions as a machine's description names them, inside its brackets: "(US, set 1)",
+# "(World 910522)", "(bootleg of Japan version)". Only the brackets: "American
+# Soccer" and "U.S. Navy" are titles, not regions.
+REGION_PATTERNS = (
+    ("World", r"\bWorld\b"),
+    ("USA", r"\bUSA?\b|\bU\.S\.(?:A\.)?"),
+    ("Europe", r"\bEuro(?:pe|pean)?\b"),
+    ("Japan", r"\bJapan(?:ese)?\b|\bJPN\b"),
+    ("Asia", r"\bAsia\b"),
+    ("Korea", r"\bKorea\b"),
+    ("Taiwan", r"\bTaiwan\b"),
+    ("Hong Kong", r"\bHong Kong\b"),
+    ("China", r"\bChina\b"),
+    ("Brazil", r"\bBrazil\b"),
+    ("Spain", r"\bSpain\b"),
+    ("Italy", r"\bItaly\b"),
+    ("France", r"\bFrance\b"),
+    ("Germany", r"\bGermany\b"),
+    ("UK", r"\bUK\b"),
+    ("Australia", r"\bAustralia\b"),
+)
+REGIONS = tuple(name for name, _pattern in REGION_PATTERNS)
+# A country's release is also its continent's: with Europe preferred, "(UK)" and
+# "(Germany)" versions are European ones and stay. Listing the country itself still
+# works, and ranks it on its own.
+PART_OF = {"UK": "Europe", "Germany": "Europe", "Italy": "Europe", "Spain": "Europe",
+           "France": "Europe", "Hong Kong": "Asia", "Taiwan": "Asia", "Korea": "Asia",
+           "China": "Asia"}
+_REGION_RES = tuple((name, re.compile(pattern, re.IGNORECASE))
+                    for name, pattern in REGION_PATTERNS)
+_BRACKETS = re.compile(r"\(([^)]*)\)")
+# Not a release of the game in its own right, so never the version that makes another
+# one redundant.
+_NOT_THE_REAL_THING = re.compile(r"\b(?:bootleg|hack|prototype|proto)\b", re.IGNORECASE)
+
+
+def regions_of(description):
+    """The regions a machine's description names in its brackets, as a set."""
+    found = set()
+    for group in _BRACKETS.findall(description or ""):
+        found.update(name for name, pattern in _REGION_RES if pattern.search(group))
+    return found
+
+
+def _placed(regions):
+    """The regions, and the wider ones they are part of."""
+    return set(regions) | {PART_OF[region] for region in regions if region in PART_OF}
+
+
+def _is_proper(description):
+    return not any(_NOT_THE_REAL_THING.search(group)
+                   for group in _BRACKETS.findall(description or ""))
+
+
+def _families(mame_list):
+    families = {}
+    for name, machine in mame_list.items():
+        families.setdefault(machine.get("cloneof") or name, []).append(name)
+    return families
+
+
+def prefer_regions(mame_list, preferred, reporter=None):
+    """Set aside a version from elsewhere when its family has a preferred one.
+
+    The user's exclude list held 1,555 Japan releases by name. As a rule: in a family
+    where a proper version from a preferred region survives the filters, a version
+    whose brackets name only other regions is set aside. A proper version that names
+    no region at all counts as one from here: Pac-Man's is "(Midway)", and without it
+    `puckman` stayed although the user had excluded it by hand -- measured on 0.289,
+    counting those catches 235 more of the user's own exclusions at 97% agreement.
+
+    Nothing else is touched -- a version that names no region, a game released only in
+    Japan, a family whose other version is a bootleg or has itself been left out.
+    Those stay, since setting them aside would lose the game, not a duplicate of it.
+    """
+    reporter = reporter or Reporter()
+    wanted = set(preferred or ())
+    if not wanted:
+        return mame_list
+    set_aside = 0
+    for members in _families(mame_list).values():
+        if len(members) < 2:
+            continue
+        regions = {name: _placed(regions_of(mame_list[name].get("description")))
+                   for name in members}
+        if not any((regions[name] & wanted or not regions[name])
+                   and not mame_list[name].get("excluded")
+                   and _is_proper(mame_list[name].get("description"))
+                   for name in members):
+            continue
+        for name in members:
+            machine = mame_list[name]
+            if regions[name] and not regions[name] & wanted and not machine.get("excluded"):
+                machine["excluded"] = True
+                machine["set_aside"] = "other-region"
+                set_aside += 1
+    if set_aside:
+        reporter.info(f"Preferred regions ({', '.join(preferred)}): {set_aside} "
+                      f"version(s) from elsewhere set aside where the game has one "
+                      f"from there.")
+    return mame_list
+
+
+def collapse_clones(mame_list, reporter=None, preferred=None):
+    """One game, one ROM: keep one version of each family and set the others aside.
 
     `dlair` ships as four revisions at 11.5 GB each and `thayers`/`thayersa` at 16.1 GB
     each -- on this set the saving runs to tens of gigabytes, and the copies are the
     same game.
 
-    The subtlety is that a parent does not always survive the filters: it may be a
-    prototype, or have no ROMs of its own. Dropping its clones too would lose the game
-    entirely, so a family with no surviving parent keeps one clone -- the first by
-    name, which is arbitrary but predictable.
+    Which one: the best-placed version by `preferred` region, a proper set before a
+    bootleg, then the parent, then the first by name -- arbitrary but predictable.
+    Only among the versions that survived the other rules: a parent some other rule
+    left out (a region, a name on the exclude list) used to be kept anyway, and the
+    clone that should have stood in for it went with the rest, losing the game.
     """
     reporter = reporter or Reporter()
-    families = {}
-    for name, machine in mame_list.items():
-        families.setdefault(machine.get("cloneof") or name, []).append(name)
+    order = {region: rank for rank, region in enumerate(preferred or ())}
+    last = len(order)
+
+    def rank(name, parent):
+        machine = mame_list[name]
+        placed = min((order[region]
+                      for region in _placed(regions_of(machine.get("description")))
+                      if region in order), default=last)
+        return (placed, not _is_proper(machine.get("description")), name != parent, name)
 
     keep = set()
-    for parent, members in families.items():
-        if parent in mame_list:
+    for parent, members in _families(mame_list).items():
+        standing = [name for name in members if not mame_list[name].get("excluded")]
+        if not standing:
+            continue
+        if order:
+            keep.add(min(standing, key=lambda name: rank(name, parent)))
+        elif parent in standing:
             keep.add(parent)
         else:
-            keep.add(sorted(members)[0])
+            keep.add(sorted(standing)[0])
 
-    dropped = [name for name in mame_list if name not in keep]
+    dropped = [name for name, machine in mame_list.items()
+               if name not in keep and not machine.get("excluded")]
     for name in dropped:
         mame_list[name]["excluded"] = True
         mame_list[name]["clone_of_kept"] = True
+        mame_list[name]["set_aside"] = "another-version"
 
     if dropped:
         reporter.info(f"One game one ROM: {len(dropped)} alternate version(s) set "

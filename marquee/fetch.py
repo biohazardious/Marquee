@@ -34,7 +34,12 @@ SUPPORT_PATHS = {
     "catlist.ini": "catver.ini/catlist.ini",
     "genre.ini": "catver.ini/genre.ini",
     "screenless.ini": "category.ini/screenless.ini",
+    "bestgames.ini": "bestgames.ini/bestgames.ini",
 }
+# Revised every few releases rather than every one -- 0.280 is the newest bestgames.ini
+# -- so the file at a release's commit names an older release, and that is expected.
+# The catlist is the opposite: one for another release is the wrong file.
+LOOSELY_VERSIONED = {"bestgames.ini"}
 
 COMMIT_LIST_TTL = 24 * 60 * 60
 VERSION_IN_MESSAGE_RE = re.compile(r'(\d+\.\d+)')
@@ -231,7 +236,8 @@ def fetch_support_file(name, version=None, timeout=60, refresh=False, reporter=N
     try:
         with open(partial, "wb") as handle:
             handle.write(payload)
-        _verify_version(partial, name, version)
+        if name not in LOOSELY_VERSIONED:
+            _verify_version(partial, name, version)
         os.replace(partial, destination)
     except Exception:
         if os.path.exists(partial):

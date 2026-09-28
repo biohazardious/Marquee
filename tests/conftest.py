@@ -8,8 +8,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 sys.path.insert(0, PROJECT_ROOT)
 
-from marquee import sources  # noqa: E402
+from marquee import fetch, sources  # noqa: E402
 from marquee.config import Config  # noqa: E402
+from marquee.errors import SourceNotFoundError  # noqa: E402
 from marquee.reporting import CollectingReporter  # noqa: E402
 
 
@@ -28,6 +29,31 @@ def chd_bytes(size):
 def isolated_cache(tmp_path, monkeypatch):
     """Keep every test out of the user's real ~/.cache/marquee."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "real_fetch: let fetch.fetch_support_file run for bestgames.ini")
+
+
+@pytest.fixture(autouse=True)
+def no_rating_downloads(monkeypatch, request):
+    """Every plan asks GitHub for bestgames.ini; a test suite must not.
+
+    Ratings are optional, so a plan that cannot get them is unchanged apart from the
+    ratings -- which is what every test that is not about them should see. The ones
+    that are opt out with @pytest.mark.real_fetch, or patch the fetch themselves.
+    """
+    if request.node.get_closest_marker("real_fetch"):
+        return
+    real = fetch.fetch_support_file
+
+    def guarded(name, *args, **kwargs):
+        if name == "bestgames.ini":
+            raise SourceNotFoundError("no downloads in the test suite")
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(fetch, "fetch_support_file", guarded)
 
 
 @pytest.fixture

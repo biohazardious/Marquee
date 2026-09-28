@@ -34,6 +34,9 @@ OWNED = ("path", "name", "desc", "releasedate", "developer", "publisher", "genre
 # Written when there is something to say, but never taken away: a picture a scraper
 # placed is better than none, and an adult flag somebody set by hand stays set.
 OWNED_WHEN_SET = ("image", "adult")
+# Offered only where the entry has none: a rating given in EmulationStation, or by a
+# scraper, is somebody's opinion of the game and outranks bestgames.ini's.
+OFFERED = ("rating",)
 
 
 def _text(parent, tag, value):
@@ -61,6 +64,9 @@ def entry(item, image=None):
     _text(game, "publisher", item.manufacturer)
     _text(game, "genre", _genre(item))
     _text(game, "players", item.players)
+    if item.rating:
+        # EmulationStation's scale is 0 to 1; five stars is 1.0.
+        _text(game, "rating", f"{item.rating / 100:.1f}")
     if image:
         _text(game, "image", image)
     if item.mature:
@@ -209,6 +215,10 @@ def merge(existing, fresh):
         previous = matched.get(index)
         if previous is not None:
             game.attrib = {**previous.attrib, **game.attrib}
+            theirs = {child.tag for child in previous}
+            for child in [child for child in game
+                          if child.tag in OFFERED and child.tag in theirs]:
+                game.remove(child)
             written = {child.tag for child in game}
             for child in previous:
                 if child.tag in OWNED:

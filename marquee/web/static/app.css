@@ -189,6 +189,39 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-dk); }
 textarea { resize: vertical; min-height: 72px; font-family: var(--mono); font-size: 12.5px; }
 .hint { color: var(--dim); font-size: 12px; margin-top: 5px; }
 
+/* Settings picked rather than typed: chips from a known list, rows of pairs. */
+div.fld { margin-bottom: 15px; }
+.fld-label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 7px;
+  font-weight: 500; }
+.fld-label b { color: var(--text); font-weight: 600; }
+.fld-label em { color: var(--dim); font-style: normal; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 28px; }
+.chips + .chips { margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line);
+  background: var(--panel-2); border-radius: 999px; padding: 2px 5px 2px 10px;
+  font-size: 12.5px; color: var(--text); max-width: 100%; }
+.chip .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.mono .chip-text { font-family: var(--mono); font-size: 12px; }
+.chip.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.chip .rank { font-family: var(--mono); font-size: 11px; font-weight: 700;
+  color: var(--accent); margin-right: 3px; }
+.chip.add { cursor: pointer; border-style: dashed; background: none; color: var(--muted);
+  padding: 3px 10px; }
+.chip.add:hover { color: var(--accent); border-color: var(--accent-dk); }
+.mini { background: none; border: 0; color: var(--muted); width: 22px; height: 22px;
+  border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 1; padding: 0;
+  flex: 0 0 auto; }
+.mini:hover:not(:disabled) { background: var(--panel); color: var(--text); }
+.mini:disabled { opacity: .3; cursor: default; }
+.maprow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr) auto;
+  gap: 8px; align-items: center; margin-bottom: 8px; }
+.maprow .arrow { color: var(--dim); }
+.bad-text { color: var(--bad); }
+@media (max-width: 700px) {
+  .maprow { grid-template-columns: minmax(0, 1fr) auto; }
+  .maprow .arrow { display: none; }
+}
+
 .check { display: flex; align-items: flex-start; gap: 9px; cursor: pointer;
   margin-bottom: 12px; }
 .check input { margin-top: 3px; accent-color: var(--accent); }

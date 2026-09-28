@@ -113,6 +113,7 @@ const COLUMNS = [
   { key: 'manufacturer', label: 'Manufacturer', sortable: true },
   { key: 'category', label: 'Category', sortable: true },
   { key: 'players', label: 'Players', cls: 'num' },
+  { key: 'rating', label: 'Rating', sortable: true },
   { key: 'flags', label: '' },
   { key: 'size', label: 'Size', sortable: true, cls: 'num' },
 ];
@@ -142,14 +143,24 @@ function tableRow(m) {
     el('td', { class: 'muted', text: m.manufacturer || '-' }),
     el('td', { class: 'muted', text: m.category }),
     el('td', { class: 'num dim', text: m.players || '-' }),
+    el('td', { class: 'nowrap dim', text: stars(m.rating) || '-',
+      title: m.rating ? `${m.rating} / 100 in bestgames.ini` : 'Not rated' }),
     el('td', { class: 'rowflex' }, badges(m)),
     el('td', { class: 'num nowrap', text: m.bytes ? m.bytes_human : '—' })), () => open(m.name));
 }
 
+/* bestgames.ini's score as the five stars EmulationStation will show for it. */
+function stars(rating) {
+  if (!rating) return '';
+  const filled = Math.round(rating / 20);
+  return '\u2605'.repeat(filled) + '\u2606'.repeat(5 - filled);
+}
+
 function sortBy(key) {
   const column = key === 'size' ? 'size' : key;
+  // Biggest and best first; everything else A to Z.
   if (V.sort === column) V.dir = V.dir === 'desc' ? 'asc' : 'desc';
-  else { V.sort = column; V.dir = column === 'size' ? 'desc' : 'asc'; }
+  else { V.sort = column; V.dir = ['size', 'rating'].includes(column) ? 'desc' : 'asc'; }
   // The header and the Sort control are one setting, whichever was used.
   sorter.set(V.sort, V.dir);
   V.offset = 0;
@@ -160,7 +171,7 @@ function sortBy(key) {
 const sorter = sortControl('library', [
   ['description', 'Name', 'asc'], ['size', 'Size', 'desc'], ['genre', 'Genre', 'asc'],
   ['year', 'Year', 'asc'], ['manufacturer', 'Manufacturer', 'asc'],
-  ['category', 'Category', 'asc'],
+  ['category', 'Category', 'asc'], ['rating', 'Rating', 'desc'],
 ], (how) => { V.sort = how.sort; V.dir = how.dir; V.offset = 0; load(); },
 ['description', 'asc']);
 ({ sort: V.sort, dir: V.dir } = sorter.get());
@@ -843,6 +854,7 @@ export async function open(name) {
         fact('Genre', m.genre),
         fact('Category', m.category),
         fact('Players', m.players),
+        fact('Rating', m.rating ? `${stars(m.rating)}  ${m.rating} / 100 (bestgames.ini)` : ''),
         fact('Controls', [controls, m.buttons ? `${m.buttons} buttons` : ''].filter(Boolean).join(', ')),
         fact('Screen', screen),
         fact('Condition', conditionText(m)),

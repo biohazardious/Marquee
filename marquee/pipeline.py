@@ -263,6 +263,33 @@ def resolve_catlist(config, options, xml_version, reporter):
     return path
 
 
+def resolve_ratings(config, options, version, reporter):
+    """{machine: score} from bestgames.ini, or {} when there is none to be had.
+
+    Never a reason for a plan to fail, and never worth a warning: the ratings are a
+    nicety on the console, and offline or with GitHub out of reach the plan is exactly
+    as good without them. A copy beside the settings or in MameFiles/ is used as it is,
+    whichever release it was revised for.
+    """
+    try:
+        found = sources.find_support_file("bestgames.ini", options.hints(config))
+    except sources.WrongVersionOnDisk:
+        found = None
+    if not found and not options.offline and version:
+        try:
+            found = fetch.fetch_support_file("bestgames.ini", version, reporter=reporter)
+        except MarqueeError as error:
+            reporter.info(f"No game ratings this time ({error}).")
+            return {}
+    if not found:
+        return {}
+    ratings = sources.read_ratings(found)
+    _file_version, revised_for = sources.read_ini_version(found)
+    reporter.info(f"Ratings: {len(ratings):,} games rated in bestgames.ini"
+                  + (f" (revised for MAME {revised_for})." if revised_for else "."))
+    return ratings
+
+
 def check_versions(xml_version, catlist_version, ignore_mismatch, reporter):
     reporter.info(f"MAME XML version {xml_version or 'unknown'}, "
                   f"catlist for MAME {catlist_version or 'unknown'}.")
@@ -329,8 +356,14 @@ def build_plan(config, options=None, reporter=None):
     reporter.stage("Sorting the machines into genres and categories...")
     resolution.genres = sorted(sources.derive_genres(catlist))
     mame_list = catalog.categorize(mame_list, catlist, config, reporter)
+    mame_list = catalog.prefer_regions(mame_list, config.preferred_regions, reporter)
     if config.parents_only:
-        mame_list = catalog.collapse_clones(mame_list, reporter)
+        mame_list = catalog.collapse_clones(mame_list, reporter,
+                                            preferred=config.preferred_regions)
+    ratings = resolve_ratings(config, options, resolution.xml_version, reporter)
+    for name, info in mame_list.items():
+        if name in ratings:
+            info["rating"] = ratings[name]
 
     rom_dir = sources.locate_set(config.rom_dir, "roms", version=resolution.xml_version)
     chd_dir = sources.locate_set(config.chd_dir, "chds", version=resolution.xml_version)

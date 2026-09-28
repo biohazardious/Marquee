@@ -252,6 +252,9 @@ def parse_mappings(text):
         for separator in ("->", "=>", "|"):
             if separator in line:
                 remote, local = line.split(separator, 1)
+                if not remote.strip() or not local.strip():
+                    raise ConfigError(f"Remote path mapping needs both sides, "
+                                      f"'remote -> local': {line!r}")
                 pairs.append((remote.strip(), local.strip()))
                 break
         else:

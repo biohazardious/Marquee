@@ -30,12 +30,11 @@ export function values() {
     download_username: read('download_username'),
     download_password: read('download_password'),
     download_dir: read('download_dir'),
-    remote_path_mappings: $('remote_path_mappings')?.value,
-    ignore_paths: $('ignore_paths')
-      ? $('ignore_paths').value.split('\n').map((line) => line.trim()).filter(Boolean)
-      : undefined,
+    remote_path_mappings: $('remoteMappings') ? mappingText() : undefined,
+    ignore_paths: $('ignoreList') ? [...ignored] : undefined,
     hardlink: $('hardlink') ? { auto: 'auto', on: true, off: false }[$('hardlink').value] : undefined,
     parents_only: checked('parents_only'),
+    preferred_regions: $('preferredRegions') ? [...regionOrder] : undefined,
     write_gamelist: checked('write_gamelist'),
     copy_artwork: checked('copy_artwork'),
     allow_mature: checked('allow_mature'),
@@ -203,21 +202,13 @@ export function render() {
               + '0.289 that is 7,538 fewer machines and 80 GB less \u2014 Dragon\u2019s Lair '
               + 'alone ships four revisions at 11.5 GB each. A game whose parent did '
               + 'not survive the filters keeps one version, so nothing disappears.' }))),
+        regionsField(config),
         el('label', { class: 'check' },
           el('input', { type: 'checkbox', id: 'allow_mature', checked: config.allow_mature }),
           el('span', {}, el('b', { text: 'Include adult titles' }),
             el('div', { class: 'hint', text: 'Filed under their own folder.' }))),
         field('mature_rom_folder', 'Adult folder', null, config.mature_rom_folder),
-        el('label', { class: 'fld' },
-          el('span', {}, 'Leave alone in the library',
-            el('em', { text: ' — one path or pattern per line' })),
-          el('textarea', { id: 'ignore_paths', placeholder: '*.zip' },
-            (config.ignore_paths || []).join('\n')),
-          el('div', { class: 'hint', text:
-            'Files Marquee must never delete, move or count \u2014 a BIOS pack\u2019s zips at '
-            + 'the top of the library, say. Paths start at the library\u2019s top; * and ? never '
-            + 'cross a folder, so *.zip is every zip at the top level and nothing below it. '
-            + 'The Transfer page\u2019s delete list can add files here too.' })))),
+        ignoreField(config))),
 
     el('div', { class: 'panel' },
       el('h2', {}, 'On the console',
@@ -267,17 +258,7 @@ export function render() {
           el('div', { style: 'flex:1' }, field('download_password', 'Password', null, config.download_password, 'password'))),
         folderField('download_dir', 'Download folder',
           'the torrent folder as THIS app sees it (its mount in this container)', config.download_dir),
-        el('label', { class: 'fld' },
-          el('span', {}, 'Remote path mappings',
-            el('em', { text: ' — one “qBittorrent’s path -> this app’s path” per line' })),
-          el('textarea', { id: 'remote_path_mappings', placeholder: '/data/torrents -> /downloads' },
-            config.remote_path_mappings || ''),
-          el('div', { class: 'hint', text:
-            'Usually not needed: the torrent folder is found by its name inside the '
-            + 'Download folder above, whatever qBittorrent calls its parent. Only when '
-            + 'that fails, write the pair: left qBittorrent’s path, right this app’s. '
-            + 'Press Test above to see where downloads land and whether this app can see '
-            + 'them.' })))),
+        mappingsField(config))),
 
     el('div', { class: 'panel' },
       el('h2', {}, 'Indexer', el('span', { class: 'sub', text: 'Pleasuredome' })),
@@ -298,6 +279,7 @@ async function runTest() {
   clear(result);
   try {
     const answer = await testClient(values());
+    loadClientPaths();
     result.append(el('div', { class: `banner ${answer.visible === false ? 'warn' : 'good'}`,
       text: `${answer.visible === false ? '!' : '✓'} ${answer.message}` }));
     if (answer.category_path) {
@@ -368,6 +350,203 @@ export function renderReleases(payload) {
       el('td', { class: 'mono dim', style: 'font-size:11px', text: release.infohash.slice(0, 12) }))))));
   host.append(el('div', { class: 'hint' },
     `${full.length} full sets of ${payload.data.length} listed.`));
+}
+
+/* ---------------- preferred regions ---------------- */
+
+/* Picked, not typed: the server lists the regions it can recognise, and the order
+   they are picked in is the order one game one ROM ranks by. A text box took any
+   spelling and hid below four lines of hint. */
+let regionOrder = [];
+
+function regionsField(config) {
+  regionOrder = [...(config.preferred_regions || [])];
+  const known = config.regions || [];
+  const box = el('div', { id: 'preferredRegions' });
+  const move = (index, step) => {
+    const [region] = regionOrder.splice(index, 1);
+    regionOrder.splice(index + step, 0, region);
+    draw();
+  };
+  const draw = () => {
+    clear(box);
+    box.append(el('div', { class: 'chips' }, regionOrder.length
+      ? regionOrder.map((region, index) => el('span', { class: 'chip on' },
+        el('span', { class: 'rank', text: String(index + 1) }),
+        el('span', { class: 'chip-text', text: region }),
+        el('button', { type: 'button', class: 'mini', text: '‹', title: 'Earlier',
+          'aria-label': `Move ${region} earlier`, disabled: index === 0,
+          onclick: () => move(index, -1) }),
+        el('button', { type: 'button', class: 'mini', text: '›', title: 'Later',
+          'aria-label': `Move ${region} later`, disabled: index === regionOrder.length - 1,
+          onclick: () => move(index, 1) }),
+        el('button', { type: 'button', class: 'mini', text: '×', title: 'Remove',
+          'aria-label': `Remove ${region}`,
+          onclick: () => { regionOrder.splice(index, 1); draw(); } })))
+      : el('span', { class: 'muted small', text: 'Off — every version is kept, whatever its region.' })));
+    const rest = known.filter((region) => !regionOrder.includes(region));
+    box.append(el('div', { class: 'chips offer' },
+      regionOrder.length ? null : el('button', { type: 'button', class: 'btn sm',
+        text: 'World, USA, Europe',
+        onclick: () => { regionOrder = ['World', 'USA', 'Europe']; draw(); } }),
+      rest.map((region) => el('button', { type: 'button', class: 'chip add', text: `+ ${region}`,
+        onclick: () => { regionOrder.push(region); draw(); } }))));
+  };
+  draw();
+  return el('div', { class: 'fld' },
+    el('span', { class: 'fld-label' }, el('b', { text: 'Preferred regions' }),
+      el('em', { text: ' — best first' })),
+    box,
+    el('div', { class: 'hint', text:
+      'A version from another region is left out when the game has one from these; a game '
+      + 'released only elsewhere stays. A country counts as its continent (UK as Europe, '
+      + 'Korea as Asia). With One game, one ROM, the first region that has a version wins.' }));
+}
+
+/* ---------------- things in the library to leave alone ---------------- */
+
+/* A list with a remove button on each entry, not a textarea: what is there is what
+   is listed, and an entry cannot quietly pick up a stray space or a second line. */
+let ignored = [];
+
+function ignoreField(config) {
+  ignored = [...(config.ignore_paths || [])];
+  const list = el('div', { id: 'ignoreList', class: 'chips' });
+  const input = el('input', { type: 'text', placeholder: 'neogeo.zip  or  *.zip',
+    'aria-label': 'A file or pattern to leave alone' });
+  const problem = el('div', { class: 'hint bad-text' });
+  const draw = () => {
+    clear(list);
+    append(list, ignored.length
+      ? ignored.map((entry, index) => el('span', { class: 'chip on mono' },
+        el('span', { class: 'chip-text', text: entry }),
+        el('button', { type: 'button', class: 'mini', text: '×', title: 'Remove',
+          'aria-label': `Stop leaving ${entry} alone`,
+          onclick: () => { ignored.splice(index, 1); draw(); } })))
+      : el('span', { class: 'muted small', text: 'Nothing — every file in the library is Marquee’s to manage.' }));
+  };
+  const add = () => {
+    const entry = input.value.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '');
+    problem.textContent = '';
+    if (!entry) return;
+    if (entry.split('/').includes('..')) {
+      problem.textContent = 'That leads out of the library; paths start at its top.';
+      return;
+    }
+    if (!ignored.includes(entry)) ignored.push(entry);
+    input.value = '';
+    draw();
+  };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); add(); }
+  });
+  draw();
+  return el('div', { class: 'fld' },
+    el('span', { class: 'fld-label' }, el('b', { text: 'Leave alone in the library' })),
+    list,
+    el('div', { class: 'rowflex', style: 'margin-top:8px' },
+      el('div', { style: 'flex:1' }, input),
+      el('button', { type: 'button', class: 'btn sm', text: 'Add', onclick: add })),
+    problem,
+    el('div', { class: 'hint', text:
+      'Files Marquee must never delete, move or count — a BIOS pack’s zips at the top of the '
+      + 'library, say. The quickest way to add one is Ignore on the Transfer page’s delete '
+      + 'list. Paths start at the library’s top; * never crosses a folder, so *.zip is '
+      + 'every zip at the top level.' }));
+}
+
+/* ---------------- remote path mappings ---------------- */
+
+/* Rows of pairs. The left side is a folder in qBittorrent's world, which cannot be
+   browsed from here -- but qBittorrent already uses it, so it is picked from the
+   folders the client reports. The right side is one of this app's, picked with the
+   folder browser. Stored as the same "remote -> local" lines as before. */
+let clientPaths = null;
+let clientPathsError = '';
+let mappingBox = null;
+let mappingRowsSeed = [];
+
+function parseMappings(text) {
+  return (text || '').split('\n').map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const separator = ['->', '=>', '|'].find((mark) => line.includes(mark));
+      if (!separator) return [line, ''];
+      const at = line.indexOf(separator);
+      return [line.slice(0, at).trim(), line.slice(at + separator.length).trim()];
+    });
+}
+
+function mappingText() {
+  return [...document.querySelectorAll('#remoteMappings .maprow')]
+    .map((row) => [row.querySelector('select').value, row.querySelector('input').value.trim()])
+    .filter(([remote, local]) => remote || local)
+    .map(([remote, local]) => `${remote} -> ${local}`)
+    .join('\n');
+}
+
+function mappingRow([remote, local]) {
+  const known = [...new Set([...(clientPaths || []), remote].filter(Boolean))].sort();
+  const select = el('select', { 'aria-label': 'qBittorrent’s folder' },
+    el('option', { value: '', text: clientPaths === null
+      ? 'Reading qBittorrent’s folders…' : 'qBittorrent’s folder…' }),
+    known.map((path) => el('option', { value: path, text: path, selected: path === remote })));
+  const input = el('input', { type: 'text', readonly: true, value: local || '',
+    placeholder: 'this app’s folder', 'aria-label': 'This app’s folder' });
+  const row = el('div', { class: 'maprow' },
+    select,
+    el('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }),
+    el('div', { class: 'rowflex' },
+      el('div', { style: 'flex:1' }, input),
+      el('button', { type: 'button', class: 'btn sm', text: 'Browse', onclick: () => picker(input) })),
+    el('button', { type: 'button', class: 'mini', text: '×', title: 'Remove this mapping',
+      'aria-label': 'Remove this mapping', onclick: () => row.remove() }));
+  return row;
+}
+
+function drawMappings(rows) {
+  if (!mappingBox) return;
+  clear(mappingBox);
+  append(mappingBox,
+    rows.map(mappingRow),
+    clientPathsError && !(clientPaths || []).length
+      ? el('div', { class: 'hint', text: `qBittorrent’s folders cannot be listed yet: ${clientPathsError}` })
+      : null,
+    el('button', { type: 'button', class: 'btn sm', text: '+ Add a mapping',
+      onclick: (event) => event.target.before(mappingRow(['', ''])) }));
+}
+
+async function loadClientPaths() {
+  if (!mappingBox) return;
+  // Kept as they are on screen, not as they were saved: a row half filled in
+  // before the list arrived must not be thrown away by it.
+  const rows = $('remoteMappings') && $('remoteMappings').querySelector('.maprow')
+    ? parseMappings(mappingText()) : mappingRowsSeed;
+  try {
+    const answer = await post('/api/client/paths', values());
+    clientPaths = answer.paths || [];
+    clientPathsError = answer.error || '';
+  } catch (error) {
+    clientPaths = [];
+    clientPathsError = error.message;
+  }
+  drawMappings(rows);
+}
+
+function mappingsField(config) {
+  mappingRowsSeed = parseMappings(config.remote_path_mappings);
+  mappingBox = el('div', { id: 'remoteMappings' });
+  drawMappings(mappingRowsSeed);
+  loadClientPaths();
+  return el('div', { class: 'fld' },
+    el('span', { class: 'fld-label' }, el('b', { text: 'Remote path mappings' }),
+      el('em', { text: ' — usually not needed' })),
+    mappingBox,
+    el('div', { class: 'hint', text:
+      'The torrent folder is normally found by its name inside the Download folder above, '
+      + 'whatever qBittorrent calls its parent. Only when Test says a download would not be '
+      + 'visible from here: pick qBittorrent’s folder on the left and the same folder as '
+      + 'this app sees it on the right.' }));
 }
 
 /* ---------------- folder picker ---------------- */

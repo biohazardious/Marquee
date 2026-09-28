@@ -379,6 +379,7 @@ class Handler(BaseHTTPRequestHandler):
                   "/api/versions": self.app.start_versions,
                   "/api/import": self.app.import_settings,
                   "/api/client/test": self.app.test_client,
+                  "/api/client/paths": self.app.client_paths,
                   "/api/client/category/reset": self.app.reset_category,
                   "/api/destination/test": self.app.test_destination,
                   "/api/releases/refresh": self.app.refresh_releases,

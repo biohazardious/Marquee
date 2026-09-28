@@ -48,6 +48,10 @@ class Config:
     # Paths in the library that are not Marquee's: never deleted, moved or counted.
     # See marquee.ignore for the pattern rules.
     ignore_paths: list = field(default_factory=list)
+    # Regions to prefer, best first: "World", "USA", "Europe". A version from anywhere
+    # else is set aside when its family has one from here, and with parents_only the
+    # order picks which version is the one. Empty is off.
+    preferred_regions: list = field(default_factory=list)
 
     # The MAME version the source romset is. Chosen once and remembered; both the XML
     # and the catlist are then fetched for exactly this release.
@@ -156,7 +160,7 @@ def read_settings_file(path):
     config.allow_mature = flag("allow_mature", True)
 
     for key in ("blacklist_genres", "blacklist_categories", "blacklist_roms",
-                "ignore_paths"):
+                "ignore_paths", "preferred_regions"):
         raw = values.get(key)
         if raw is None:
             continue
@@ -252,6 +256,11 @@ missing_rom_folder = {missing_rom_folder}
 
 ; One game, one ROM: keep each family's parent and leave its other versions out.
 parents_only = {parents_only}
+
+; Regions to prefer, best first -- e.g. ['World', 'USA', 'Europe']. A version from
+; anywhere else is left out when the game has one from here; a game released only
+; elsewhere stays. With parents_only, the first region that has a version wins.
+preferred_regions = {preferred_regions}
 
 ; What the console sees: one gamelist.xml at the library root, and the artwork
 ; beside the games.
@@ -366,6 +375,7 @@ def write_settings_file(path, config):
         version_mismatch_folder=_blank(config.version_mismatch_folder),
         missing_rom_folder=_blank(config.missing_rom_folder),
         parents_only=config.parents_only,
+        preferred_regions=_format_list(config.preferred_regions),
         write_gamelist=config.write_gamelist, copy_artwork=config.copy_artwork,
         mame_version=config.mame_version or "",
         blacklist_genres=_format_list(config.blacklist_genres),

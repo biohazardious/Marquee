@@ -393,6 +393,34 @@ MATURE_MARKER = "* Mature *"
 CATEGORY_SEPARATOR = " / "
 
 
+# "[70 to 80 (Good)]": a band of ten, named by its bounds.
+RATING_BAND_RE = re.compile(r"^\s*\d+\s+to\s+(\d+)")
+
+
+def read_ratings(path):
+    """{machine: score} from bestgames.ini, each game at the top of its band.
+
+    AntoPISA's own ranking, in bands of ten from "0 to 10 (Worst)" to "90 to 100 (Best
+    Games)". The top of the band, so the best games are five stars rather than four
+    and a half. A file that cannot be read rates nothing: a rating is a nicety, never
+    a reason for a plan to fail.
+    """
+    ratings, score = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                line = line.strip()
+                if line.startswith("["):
+                    match = RATING_BAND_RE.match(line[1:])
+                    score = int(match.group(1)) if match else None
+                elif score is not None and line and not line.startswith(";") \
+                        and "=" not in line:
+                    ratings[line] = score
+    except OSError:
+        return {}
+    return ratings
+
+
 def clean_category(section):
     """'Arcade: Maze / Misc.' -> 'Maze / Misc.'"""
     return section.removeprefix("Arcade:").strip()

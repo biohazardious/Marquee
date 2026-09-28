@@ -197,7 +197,7 @@ lands here or somewhere else.
 
 **Cost:** small to medium. One more set in `reclaim_payload`, one more state on the page.
 
-## 13. A preferred region for one game one ROM — **open**
+## 13. A preferred region — **done, 2026-09-28**
 
 One game one ROM keeps each family's parent (and, when the parent does not survive the
 filters, the first clone by name). The parent is whichever set MAME's developers made
@@ -219,7 +219,35 @@ with CHDs needs its disk found by name; and the gamelist, the Wanted price and t
 upgrade preview must all describe the member actually kept. Off by default, like one
 game one ROM itself.
 
+Language as well as region (from MAME Smart ROM Sorter, 2026-09-28): AntoPISA's
+`languages.ini`, in the same repository and version-matched like the catlist, names
+each machine's language, which a description often does not. Among the machines
+Marquee plans, **62 families have a Japanese-only parent and an English member**. The sorter ranks a
+family by region, then language, then a bootleg penalty, then parent-before-clone;
+the same order fits here. The user's own settings exclude hundreds of Japanese clones
+by name -- this would do that by rule.
+
 **Cost:** medium. Most of it is tests against real families.
+
+*Built* -- and not only for one game one ROM, since the user does not use it: their
+settings keep every version and exclude 1,824 by name, 1,555 of them Japan releases.
+`preferred_regions` (Settings, best first; empty is off) sets aside a version whose
+brackets name only other regions when its family has a proper version that is from a
+preferred region *or names no region at all* (Pac-Man's is "(Midway)"). A game released
+only in Japan stays -- the user's choice. With one game one ROM the list's order picks
+the version kept, and a parent some other rule left out no longer takes the game with
+it. Languages were not needed: the region tags carry it.
+
+A country's release counts as its continent's -- "(UK)", "(Germany)" are European and
+stay with Europe preferred; Korea, Taiwan, Hong Kong and China count as Asia.
+
+On 0.289 with World, USA, Europe and the user's genre and category filters, the
+exclude list emptied: **1,509 versions set aside, no game lost**; of the 1,176 Japan
+releases among them, 1,145 (97%) were on the user's list, and the rule covers 1,171 of
+its 1,824 names on its own. With the list kept, turning it on takes 337 more out of
+the library, nearly all Asia, Korea, Hong Kong, Taiwan and Brazil versions the user
+had kept -- add Asia to keep those. With one game one ROM, 134 families keep their US
+version instead of the parent.
 
 ## 14. How long until it is on the console — **open, small**
 
@@ -248,7 +276,52 @@ fetch, so nothing somebody else is seeding is ever deselected.
 **Cost:** small for the interface, medium per client. Unraid users are the likely
 askers; until one does, only the interface is worth the time.
 
+## 16. What the cabinet can play — **open**
+
+A game that needs a light gun, a trackball or a spinner is a file on the console that
+nobody can play with a pad. MAME's XML names every machine's controls, buttons,
+players and screen orientation, and Marquee already keeps all four in its cache, so
+this needs no new data. Of the 12,317 machines 0.289 gives Marquee to plan, **1,650
+need a paddle, pedal, dial, light gun, trackball or positional control**.
+
+What to build: in Selection, a short list of the controls the cabinet has (joystick,
+buttons, light gun, trackball, spinner, wheel/pedals), a maximum button count, and
+horizontal / vertical / both -- next to the condition, adult and on-disk filters
+Selection already has. A game whose controls are not all covered is left out,
+with the reason on Left out like every other rule. The choice is per control, not "no
+special controls": driving games carry a paddle and pedals and play fine on an analog
+stick. Named sets of these choices ("Pad", "Light gun cabinet", "Driving") are the
+sorter's presets and can come later.
+
+**Cost:** medium. The rule is small; the Selection UI and its tests are most of it.
+
+## 17. A rating on the console — **done, 2026-09-28**
+
+AntoPISA's `bestgames.ini` scores a machine from 0 to 100 in bands of ten. It rates
+only **3,497 of the 12,317 machines Marquee plans (28%)**, so as a filter (the sorter's "minimum
+score") it would drop three unrated games in four. Written into `gamelist.xml` as
+`<rating>` instead, EmulationStation shows it as stars and can sort by it, and an
+unrated game simply has none. Also a column and a sort on the Library page.
+
+**Cost:** small. One more support file, fetched like the catlist, and one field in the
+gamelist writer.
+
+*Built.* Fetched from the release's own commit and cached beside the catlist, but not
+held to the release: bestgames.ini is revised every few releases, and the newest is
+for 0.280. Written as `<rating>` only where the entry has none, so a rating given in
+EmulationStation or by a scraper stays. Top of the band, so "90 to 100" is five stars.
+Offline or with GitHub out of reach, the plan is the same without ratings. On 0.289:
+**3,400 of 12,027 planned games rated**; mslug, sf2, galaga and dkong at five stars.
+Library has a Rating column and sort, unrated games last either way.
+
 ## Already there
+
+- **Imperfect games.** The sorter offers Working / Working and imperfect / All, and on
+  first reading Marquee looked like it planned `status="good"` only. It does not: the
+  working rule keeps a machine whose status *or* emulation is good, and all 3,014 of
+  0.289's imperfect machines have `emulation="good"` (so do 260 preliminary ones). The
+  Library shows each one's condition and Selection can filter on it. Checked
+  2026-09-28, after it had been written down here as missing.
 
 - **A health endpoint.** `/api/health` answers without a key (`web/server.py`), and
   both the Dockerfile's `HEALTHCHECK` and the TrueNAS catalog template use it. A hung
@@ -269,6 +342,10 @@ without a problem to solve. Revisit when the queue and history outlive a process
   Indexed so they are visible; out of scope for the arcade library.
 - **BIOS and device sets.** Pleasuredome's non-merged zips already embed them, which
   is what makes per-game copying work at all.
+- **From MAME Smart ROM Sorter, not taken (2026-09-28):** dependency resolution for
+  parents, BIOS and devices (a non-merged set does not need it); a minimum-score
+  filter (see 17); keeping one game per series; a monochrome-display filter. A decade
+  filter is cheap but the Library already groups by year. Samples stay in Tranche 5.
 - **Stopping files at a seeding quota.** Ratio and seeding time belong to a torrent,
   not to a file, and a Marquee torrent is a whole release with only some of its files
   selected, so a file cannot "meet its quota". qBittorrent already enforces share

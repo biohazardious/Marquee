@@ -214,13 +214,17 @@ def machine_rows(plan, query="", status="", genre="", category="", offset=0, lim
             "genre": lambda item: (item.genre or "").lower(),
             "category": lambda item: (item.category or "").lower(),
             "year": lambda item: item.year or "",
-            "manufacturer": lambda item: (item.manufacturer or "").lower()}
+            "manufacturer": lambda item: (item.manufacturer or "").lower(),
+            "rating": lambda item: item.rating}
     # The tie-break first and always A to Z, then the chosen key in its direction:
     # a single reversed sort put equal sizes Z to A too.
     kept.sort(key=lambda item: (item.description.lower(), item.name))
     kept.sort(key=keys.get(sort, keys["size"]), reverse=descending)
     if sort in GROUPS:
         kept.sort(key=lambda item: unknown(GROUPS[sort][0](item)))
+    if sort == "rating":
+        # Three games in four are unrated; worst first should not mean those first.
+        kept.sort(key=lambda item: not item.rating)
     grouping = group if group in GROUPS else ""
     if grouping:
         # Groups A to Z (years oldest first), each in the order just chosen: the sort
@@ -403,10 +407,21 @@ def _described(plan):
     if left is not None:
         for item in left.wanted:
             index.setdefault(item.name, item)
+    # Set aside by a choice between versions -- a preferred region, one game one ROM.
+    # Without them here, the file of a Japanese version the rule has just set aside
+    # was explained as "not in MAME 0.289", which is a reason to worry, not to delete.
+    for item in getattr(plan, "excluded_items", ()):
+        index.setdefault(item.name, item)
     return index, wanted
 
 
 REASON_LABELS = dict(catalog.REASONS)
+# Not filters of the release but choices between versions of one game: the machine is
+# fine, another version of it is the one kept.
+REASON_LABELS.update({
+    "other-region": "A version from a preferred region is kept",
+    "another-version": "One game, one ROM: another version is kept",
+})
 
 
 def _kept_copies(report):
@@ -790,6 +805,7 @@ def machine_row(item, state="", size=None):
         "year": item.year,
         "manufacturer": item.manufacturer,
         "players": item.players,
+        "rating": item.rating,
         "buttons": item.buttons,
         "controls": item.controls,
         "vertical": item.is_vertical,
@@ -977,6 +993,8 @@ def built_from(config):
         # Both reshape the plan -- which clones survive, which folder adult games
         # land in -- and neither was here, so changing one never made a plan stale.
         "parents_only": bool(config.parents_only),
+        # In order: with parents_only, the order is which version is kept.
+        "preferred_regions": list(config.preferred_regions or []),
         "mature_rom_folder": config.mature_rom_folder or "",
         # Which folder a game the console cannot run is filed under.
         "console_mame_version": config.console_mame_version or "",

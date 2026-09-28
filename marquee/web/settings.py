@@ -1,7 +1,7 @@
 """settings.ini as the page sees it: reading, merging, saving, and the library it names."""
 import os
 
-from .. import backends, ignore, manifest, pipeline
+from .. import acquisition, backends, catalog, ignore, manifest, pipeline
 from .. import config as configuration
 from ..errors import MarqueeError
 from .downloads import _filters
@@ -152,6 +152,8 @@ class SettingsMixin:
             "blacklist_categories": config.blacklist_categories,
             "blacklist_roms": config.blacklist_roms,
             "ignore_paths": config.ignore_paths,
+            "preferred_regions": config.preferred_regions,
+            "regions": list(catalog.REGIONS),
             "settings_path": self.settings_path,
             "mame_version": config.mame_version,
             "download_client": config.download_client or "",
@@ -182,6 +184,10 @@ class SettingsMixin:
                 if value is not None and not isinstance(value, str):
                     raise MarqueeError(f"{key} should be text.")
                 overrides[key] = (value or "").strip()
+        if overrides.get("remote_path_mappings"):
+            # Saved as text, built by the page from rows; a row with a side missing
+            # would otherwise be saved and fail only when a download lands.
+            acquisition.parse_mappings(overrides["remote_path_mappings"])
         # A share's password is masked on the way out too; the mask coming back onto
         # the same server means the saved one.
         if overrides.get("copy_path"):
@@ -206,9 +212,22 @@ class SettingsMixin:
         for key in ("blacklist_genres", "blacklist_categories", "blacklist_roms"):
             if isinstance(body.get(key), list):
                 overrides[key] = body[key]
+        if isinstance(body.get("preferred_regions"), list):
+            unknown = [entry for entry in body["preferred_regions"]
+                       if entry not in catalog.REGIONS]
+            if unknown:
+                raise MarqueeError(f"Unknown region(s): {', '.join(map(str, unknown))}. "
+                                   f"Known: {', '.join(catalog.REGIONS)}.")
+            # Order kept, repeats dropped: the order is what 1G1R ranks by.
+            overrides["preferred_regions"] = list(dict.fromkeys(body["preferred_regions"]))
         if isinstance(body.get("ignore_paths"), list):
             if not all(isinstance(entry, str) for entry in body["ignore_paths"]):
                 raise MarqueeError("ignore_paths should be a list of paths.")
+            climbing = [entry for entry in body["ignore_paths"]
+                        if ".." in entry.replace("\\", "/").split("/")]
+            if climbing:
+                raise MarqueeError(f"A path to leave alone is inside the library; "
+                                   f"'..' leads out of it: {climbing[0]}")
             overrides["ignore_paths"] = [entry.strip() for entry in body["ignore_paths"]
                                          if entry.strip()]
         # The chosen version belongs to the configuration too: it is what gets saved and

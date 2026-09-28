@@ -718,13 +718,16 @@ function dirty() {
   const path = (key) => form[key] === undefined || built[key] === (form[key] || '');
   const list = (key) => form[key] === undefined || same(built[key], form[key]);
   const flag = (key) => form[key] === undefined || Boolean(built[key]) === Boolean(form[key]);
+  // The one list whose order matters: it is which version one game one ROM keeps.
+  const ordered = (key) => form[key] === undefined
+    || JSON.stringify(built[key] || []) === JSON.stringify(form[key] || []);
   // Everything that shapes the plan. Parents-only, the adult folder and the release
   // used to be left out, so changing one never said the plan was out of date.
   return !(path('rom_dir') && path('chd_dir') && path('copy_path')
     && path('mature_rom_folder') && path('mame_version')
     && path('console_mame_version') && path('version_mismatch_folder')
     && path('missing_rom_folder')
-    && flag('allow_mature') && flag('parents_only')
+    && flag('allow_mature') && flag('parents_only') && ordered('preferred_regions')
     && list('blacklist_genres') && list('blacklist_categories')
     && list('blacklist_roms') && list('ignore_paths'));
 }

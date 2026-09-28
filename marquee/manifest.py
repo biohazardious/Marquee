@@ -23,7 +23,7 @@ FORMAT = 1
 MAX_HISTORY = 20
 
 SETTING_KEYS = ("allow_mature", "mature_rom_folder", "blacklist_genres",
-                "blacklist_categories", "blacklist_roms")
+                "blacklist_categories", "blacklist_roms", "preferred_regions")
 
 # Records of libraries on a share, by destination, as last read or written through a
 # connection that was open anyway -- indexing for a plan, or at the end of a transfer.
