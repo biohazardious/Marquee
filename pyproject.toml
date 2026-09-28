@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "marquee"
 version = "0.8.0"
-description = "Categorise, acquire and update a MAME romset"
+description = "Pick the games you want, fetch only those, and keep a verified MAME library current across releases."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "Baybars HAZAR" }]

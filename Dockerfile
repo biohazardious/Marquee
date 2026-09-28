@@ -5,7 +5,7 @@
 FROM python:3.13-slim
 
 LABEL org.opencontainers.image.title="Marquee" \
-      org.opencontainers.image.description="Categorise, acquire and update a MAME romset" \
+      org.opencontainers.image.description="Pick the games you want, fetch only those, and keep a verified MAME library current across releases." \
       org.opencontainers.image.source="https://github.com/biohazardious/Marquee" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
 

@@ -7,7 +7,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/biohazardious/Marquee/discussions</Support>
   <Project>https://github.com/biohazardious/Marquee</Project>
-  <Overview>A MAME library manager in the shape of Sonarr. Pick the games you want, fetch only those through your own download client, and keep a categorised, verified library - with an EmulationStation gamelist - current across MAME releases. The library can be a share on this server or a console reached over SMB, FTP or SFTP.</Overview>
+  <Overview>The MAME library manager. Pick the games you want, fetch only those, and keep a verified MAME library current across releases. In the shape of Sonarr: your own download client fetches, and the library - categorised or in one folder, with an EmulationStation gamelist - is kept current. The library can be a share on this server or a console reached over SMB, FTP or SFTP.</Overview>
   <Category>Tools: Other: MediaServer:Other</Category>
   <WebUI>http://[IP]:[PORT:8585]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/biohazardious/Marquee/master/deploy/unraid/marquee.xml</TemplateURL>

@@ -173,7 +173,7 @@ class TestApi:
         base, _app = server
         with urllib.request.urlopen(base + "/", timeout=10) as response:
             body = response.read().decode()
-        assert "<title>Marquee</title>" in body
+        assert "<title>Marquee — the MAME library manager</title>" in body
         assert 'src="/static/js/app.js"' in body
 
     def test_state_carries_the_config(self, server, romset):

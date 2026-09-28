@@ -6,8 +6,8 @@ categories:
 - games
 changelog_url: https://github.com/biohazardious/Marquee/releases
 date_added: '2026-09-23'
-description: A MAME library manager in the shape of Sonarr. Pick the games you want,
-  fetch only those, and keep a categorised, verified library current across releases.
+description: The MAME library manager. Pick the games you want, fetch only those, and
+  keep a verified MAME library current across releases -- in the shape of Sonarr.
 home: https://github.com/biohazardious/Marquee
 host_mounts: []
 icon: https://media.sys.truenas.net/apps/marquee/icons/icon.png

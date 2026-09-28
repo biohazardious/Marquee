@@ -1,4 +1,4 @@
-# Marquee — a MAME library manager
+# Marquee — the MAME library manager
 
 [![CI](https://github.com/biohazardious/Marquee/actions/workflows/ci.yml/badge.svg)](https://github.com/biohazardious/Marquee/actions/workflows/ci.yml)
 [![Docker Hub](https://img.shields.io/docker/v/biohazardious/marquee?label=docker&sort=semver)](https://hub.docker.com/r/biohazardious/marquee)
