@@ -2,7 +2,7 @@
    with a detail panel behind each one. */
 
 import { icon } from './icons.js';
-import { $, append, badges, banner, clear, count, debounce, el, hero, human, plural, pressable, shot, sortControl, store, stored, subtitle } from './util.js';
+import { $, append, badges, banner, clear, count, debounce, el, estimateText, hero, human, plural, pressable, shot, sortControl, store, stored, subtitle } from './util.js';
 import { api, lock, machine as fetchMachine, machines as fetchMachines, post, state } from './api.js';
 
 const V = {
@@ -983,7 +983,7 @@ async function downloadDrawer() {
   }
 
   const parts = quote.parts || [];
-  body.append(
+  append(body,
     el('div', { class: 'stat big-stat' },
       el('b', { text: quote.bytes_human }),
       el('span', { class: 'muted', text: `to download for ${plural(quote.chosen, 'game', 'games')}` })),
@@ -991,6 +991,8 @@ async function downloadDrawer() {
       `${count(quote.machines)} ROM${quote.machines === 1 ? '' : 's'}`
       + (quote.disks ? ` and ${count(quote.disks)} disk${quote.disks === 1 ? '' : 's'}` : '')
       + ` — the published sets total ${quote.set_bytes_human}.` }),
+    estimateText(quote.estimate)
+      ? el('div', { class: 'hint', text: `Arriving in ${estimateText(quote.estimate)}` }) : null,
     el('table', { class: 'grid', style: 'margin:16px 0' },
       el('tbody', {}, parts.map((part) => el('tr', { style: 'cursor:default' },
         el('td', {}, el('b', { text: part.kind === 'chds' ? 'Disks' : 'ROMs' }),

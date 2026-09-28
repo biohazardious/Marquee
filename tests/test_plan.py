@@ -422,7 +422,7 @@ class TestParentsOnlyDoesNotExcludeCategories:
         kept = catalog.categorize(
             catalog.filter_machines(machines, screenless, config), catlist, config)
         collapsed = catalog.collapse_clones(kept, None)
-        assert any(info.get("clone_of_kept") for info in collapsed.values())
+        assert any(info.get("set_aside") for info in collapsed.values())
         built = build_from(collapsed, config)
         planned = {item.category for item in built.items}
         for entry in built.categories:

@@ -390,6 +390,14 @@ class TestFetchingDisks:
         assert answer["disks"] >= 1
         assert client.narrowed == [] and client.started == []
 
+    def test_the_price_says_how_long_at_the_pace_seen_before(self, wired):
+        base, app, _client = wired
+        # Before anything has downloaded there is no honest rate, and no estimate.
+        assert post(base, "/api/download", {"filters": {}, "dry_run": True})["estimate"] is None
+        app.pace.observe(1000)
+        answer = post(base, "/api/download", {"filters": {}, "dry_run": True})
+        assert answer["estimate"]["seconds"] == round(answer["bytes"] / 1000)
+
     def test_the_zip_only_road_does_not_ask_for_zips_it_has(self, wired):
         """/api/missing/fetch narrows the ROM set; a machine on the list for its disk
         alone must not have its zip -- already in the source folder -- re-selected."""

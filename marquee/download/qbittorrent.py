@@ -19,6 +19,7 @@ import uuid
 from http.cookiejar import CookieJar
 
 from ..errors import MarqueeError
+from . import DownloadClient
 from ..reporting import Reporter
 
 # libtorrent's four levels. Only 0 and 1 are used: the point is inclusion, not ordering.
@@ -53,7 +54,7 @@ class QBittorrentAuthError(QBittorrentError):
     """The session lapsed or the credentials are wrong: the one case worth a retry."""
 
 
-class QBittorrent:
+class QBittorrent(DownloadClient):
     def __init__(self, url, username=None, password=None, timeout=60, reporter=None):
         self.base = url.rstrip("/")
         if not self.base.endswith("/api/v2"):
@@ -503,6 +504,8 @@ def _status(entry):
         "category": entry.get("category", ""),
         "seeds": entry.get("num_seeds", 0),
         "peers": entry.get("num_leechs", 0),
+        "ratio": entry.get("ratio"),
+        "seeding_time": entry.get("seeding_time"),
     }
 
 

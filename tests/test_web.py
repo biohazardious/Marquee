@@ -2553,6 +2553,17 @@ class TestOneDownloadClientPerAddress:
         app.queue_payload()
         assert asked == ["marquee"]
 
+    def test_a_download_in_progress_is_remembered_as_the_pace(self, app, monkeypatch):
+        class Busy:
+            def status(self, infohashes=None, category=None):
+                return [{"hash": "a", "name": "roms", "category": "marquee",
+                         "phase": "downloading", "size": 10**9, "downloaded": 0,
+                         "speed": 5_000_000, "eta": 200}]
+        monkeypatch.setattr(app, "client", lambda overrides=None: Busy())
+        monkeypatch.setattr(app, "fetch_jobs", lambda client: [])
+        app.queue_payload()
+        assert app.pace.rate()["bytes_per_second"] == 5_000_000
+
 
 class TestStopping:
     """SIGTERM from `docker stop` used to be dropped (the server is PID 1) and the
@@ -2667,7 +2678,12 @@ class TestReclaimingSpace:
         (library / "Maze" / "pacman.zip").write_bytes(b"x" * 100)
         post(base, "/api/save", {"copy_path": str(library)})
         actions = [sync_module.Action(sync_module.KEEP, "Maze/pacman.zip",
-                                      str(files["pacman"]), size=100)]
+                                      str(files["pacman"]), size=100),
+                   sync_module.Action(sync_module.NEW, "Maze/galaga.zip",
+                                      str(files["galaga"]), size=100)]
+        path = torrents / "digdug.zip"
+        path.write_bytes(b"x" * 100)
+        files["digdug"] = path          # on disk, and no plan uses it
         app.job.plan = SimpleNamespace(sync=SimpleNamespace(actions=actions))
         state = {"torrents": [], "deleted": []}
         app._torrent_files = lambda config: state["torrents"]
@@ -2720,6 +2736,56 @@ class TestReclaimingSpace:
         named.append((str(files["galaga"]), {"size": 100, "progress": 1.0, "priority": 0}))
         state["torrents"] = [(entry, named)]
         assert get(base, "/api/reclaim")["torrents"][0]["reclaimable"] is False
+
+    def test_a_file_no_plan_uses_is_named_and_priced_but_not_removed_by_default(self, rig):
+        """Fetched, then the selection moved on: it will never be in the library, so
+        "transfer it first" could never be satisfied and the space stayed invisible."""
+        base, _app, files, _library, state = rig
+        state["torrents"] = [self.torrent("aa" * 20, "marquee",
+                                          [files["pacman"], files["digdug"]])]
+        row = get(base, "/api/reclaim")["torrents"][0]
+        assert row["reclaimable"] is False
+        assert row["unwanted"] == 1 and row["unwanted_bytes"] == 100
+        assert row["reclaimable_with_unwanted"] is True
+        assert "no plan uses" in row["blocked"]
+        with pytest.raises(urllib.error.HTTPError):
+            post(base, "/api/reclaim", {"hashes": ["aa" * 20]})
+        assert state["deleted"] == []
+
+    def test_it_goes_when_asked_for_by_name_with_its_unwanted_files(self, rig):
+        base, _app, files, _library, state = rig
+        state["torrents"] = [self.torrent("aa" * 20, "marquee",
+                                          [files["pacman"], files["digdug"]])]
+        done = post(base, "/api/reclaim", {"hashes": ["aa" * 20],
+                                           "with_unwanted": ["aa" * 20]})
+        assert state["deleted"] == [("aa" * 20, True)] and done["freed"] == 200
+
+    def test_a_download_that_finished_after_the_plan_is_not_unused(self, rig):
+        """No source in the plan yet -- it was still arriving when the plan was built
+        -- but its game is wanted: removing it would delete the only copy."""
+        from types import SimpleNamespace
+        base, app, files, _library, state = rig
+        app.job.plan.wanted = [SimpleNamespace(name="digdug", disks=[])]
+        state["torrents"] = [self.torrent("aa" * 20, "marquee",
+                                          [files["pacman"], files["digdug"]])]
+        row = get(base, "/api/reclaim")["torrents"][0]
+        assert row["unwanted"] == 0 and row["reclaimable_with_unwanted"] is False
+        assert "not in the library yet" in row["blocked"]
+
+    def test_a_wanted_file_still_blocks_even_beside_unwanted_ones(self, rig):
+        base, _app, files, _library, state = rig
+        state["torrents"] = [self.torrent("aa" * 20, "marquee",
+                                          [files["galaga"], files["digdug"]])]
+        row = get(base, "/api/reclaim")["torrents"][0]
+        assert row["reclaimable_with_unwanted"] is False
+
+    def test_ratio_and_seeding_time_are_on_the_row(self, rig):
+        base, _app, files, _library, state = rig
+        entry, named = self.torrent("aa" * 20, "marquee", [files["pacman"]])
+        entry.update(ratio=1.25, seeding_time=7200)
+        state["torrents"] = [(entry, named)]
+        row = get(base, "/api/reclaim")["torrents"][0]
+        assert (row["ratio"], row["seeding_time"]) == (1.25, 7200)
 
     def test_somebody_elses_torrent_is_not_even_listed(self, rig):
         base, _app, files, _library, state = rig
@@ -2828,10 +2894,17 @@ class TestPlanningAgainOnceTheLibraryAnswers:
         from marquee.errors import LibraryUnreachable
         from marquee.web import application as module
         base, app = server
-        app.job.failure = LibraryUnreachable("gone")
+        app.job.failure, app.job.failed_as = LibraryUnreachable("gone"), "planning"
+        app.job.config = app.current_config()
         app.job.state = "error"
         started = []
-        monkeypatch.setattr(app, "autoplan", lambda: started.append(1) or {"started": True})
+
+        def start_plan(config, options, only_if=None):
+            if only_if is not None and not only_if():
+                return False
+            started.append(1)
+            return True
+        monkeypatch.setattr(app.job, "start_plan", start_plan)
         monkeypatch.setattr(module.backends, "is_remote", lambda _path: True)
         return app, started, monkeypatch, module
 
@@ -2869,6 +2942,44 @@ class TestPlanningAgainOnceTheLibraryAnswers:
         assert app.replan_when_reachable()["started"] is True
         assert started == [1, 1]
 
+    def test_off_again_starts_the_back_off_over(self, waiting):
+        app, started, monkeypatch, module = waiting
+        answer = {"now": True}
+        monkeypatch.setattr(module.backends, "answers", lambda *_a, **_k: answer["now"])
+        app.replan_when_reachable()
+        app._library_watch["next_at"] = 0.0
+        app.replan_when_reachable()                 # failed twice: back-off doubled
+        answer["now"] = False
+        app.replan_when_reachable()
+        assert app._library_watch["delay"] == app.REPLAN_BACKOFF
+
+    def test_a_transfer_that_lost_the_library_is_not_replanned(self, waiting):
+        # Its log and summary are what the user needs to read; a plan would wipe them.
+        app, started, monkeypatch, module = waiting
+        app.job.failed_as = "copying"
+        monkeypatch.setattr(module.backends, "answers", lambda *_a, **_k: True)
+        assert app.replan_when_reachable()["started"] is False and started == []
+
+    def test_a_plan_the_user_started_meanwhile_is_not_replaced(self, waiting):
+        app, started, monkeypatch, module = waiting
+
+        def answers_while_the_user_plans(*_args, **_kwargs):
+            app.job.failure = None               # their plan finished in the meantime
+            return True
+        monkeypatch.setattr(module.backends, "answers", answers_while_the_user_plans)
+        assert app.replan_when_reachable()["started"] is False and started == []
+
+    def test_the_failure_does_not_keep_the_failed_plan_alive(self, server):
+        from marquee.errors import LibraryUnreachable
+        _base, app = server
+
+        def work():
+            catalogue = ["a machine"] * 1000        # noqa: F841 - a frame worth holding
+            raise LibraryUnreachable("gone") from OSError("no route")
+        app.job._run(work, "planning", "planned")
+        assert app.job.failure.__traceback__ is None and app.job.failure.__cause__ is None
+        assert app.job.awaiting_library
+
     def test_any_other_failure_is_left_for_the_user(self, waiting):
         from marquee.errors import MarqueeError
         app, started, monkeypatch, module = waiting
@@ -2887,11 +2998,24 @@ class TestPlanningAgainOnceTheLibraryAnswers:
             raise BackendError("No route to host")
 
         monkeypatch.setattr(pipeline.backends, "for_destination", gone)
+        monkeypatch.setattr(pipeline.backends, "is_remote", lambda _path: True)
         base, app = server
         post(base, "/api/plan", {"xml": xml_path, "catlist": catlist_path})
         wait_for(app.job, "error")
         assert isinstance(app.job.failure, LibraryUnreachable)
         assert get(base, "/api/missing")["waiting"] is True
+
+    def test_a_local_library_is_not_promised_a_watch(self, server, monkeypatch, xml_path,
+                                                     catlist_path):
+        # Nothing probes a local folder; the page must not say something will.
+        from marquee import pipeline
+        from marquee.backends import BackendError
+        monkeypatch.setattr(pipeline.backends, "for_destination",
+                            lambda *_a, **_k: (_ for _ in ()).throw(BackendError("EACCES")))
+        base, app = server
+        post(base, "/api/plan", {"xml": xml_path, "catlist": catlist_path})
+        wait_for(app.job, "error")
+        assert get(base, "/api/missing")["waiting"] is False
 
 
 class TestPreferredRegions:
@@ -2954,3 +3078,25 @@ class TestSavingStructuredSettings:
         with pytest.raises(urllib.error.HTTPError) as error:
             post(base, "/api/save", {"ignore_paths": ["../etc/passwd"]})
         assert ".." in json.loads(error.value.read())["error"]
+
+
+class TestTheCabinetSetting:
+    def test_saved_and_reported_back(self, server):
+        base, _app = server
+        post(base, "/api/save", {"cabinet_controls": ["wheel", "joystick"],
+                                 "max_buttons": 6, "cabinet_screen": "horizontal"})
+        config = get(base, "/api/state")["config"]
+        # In the order the groups are listed, whatever order they were ticked in.
+        assert config["cabinet_controls"] == ["joystick", "wheel"]
+        assert (config["max_buttons"], config["cabinet_screen"]) == (6, "horizontal")
+        assert [group["key"] for group in config["control_groups"]][:2] == ["joystick", "twin"]
+
+    @pytest.mark.parametrize("body", [{"cabinet_controls": ["jetpack"]},
+                                      {"cabinet_controls": [{"x": 1}]},
+                                      {"ignore_paths": [" ../x"]},
+                                      {"max_buttons": -1}, {"max_buttons": "six"},
+                                      {"cabinet_screen": "diagonal"}])
+    def test_nonsense_is_refused(self, server, body):
+        base, _app = server
+        with pytest.raises(urllib.error.HTTPError):
+            post(base, "/api/save", body)

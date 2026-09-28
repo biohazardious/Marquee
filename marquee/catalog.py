@@ -80,7 +80,42 @@ REASONS = (
     ("proto-beta", "Prototype or beta"),
     ("beta-bootleg", "Beta bootleg"),
     ("not-working", "Driver does not work"),
+    ("cabinet-controls", "Needs a control the cabinet does not have"),
+    ("cabinet-buttons", "More buttons than the cabinet has"),
+    ("cabinet-screen", "Screen turned the other way from the cabinet's"),
 )
+
+# The controls a cabinet can have, as a person would name them, and the MAME control
+# types each covers. A game plays on a cabinet when every type it lists is covered.
+CONTROL_GROUPS = (
+    ("joystick", "Joystick & buttons", ("joy", "stick", "only_buttons")),
+    ("twin", "Twin joysticks", ("doublejoy", "triplejoy")),
+    ("wheel", "Wheel & pedals", ("paddle", "pedal", "positional")),
+    ("spinner", "Spinner", ("dial",)),
+    ("trackball", "Trackball", ("trackball", "mouse")),
+    ("lightgun", "Light gun", ("lightgun",)),
+    ("panel", "Mahjong & casino panel", ("mahjong", "hanafuda", "gambling", "keypad",
+                                         "keyboard")),
+)
+CONTROL_GROUP_OF = {kind: key for key, _label, kinds in CONTROL_GROUPS for kind in kinds}
+SCREENS = ("any", "horizontal", "vertical")
+
+
+def _cabinet_misfit(record, config):
+    """Why this cabinet cannot play the machine, or None when it can."""
+    have = set(config.cabinet_controls or ())
+    if have:
+        needed = {CONTROL_GROUP_OF.get(kind, kind) for kind in record.get("ct") or ()}
+        if needed - have:
+            return "cabinet-controls"
+    if config.max_buttons and (record.get("bt") or 0) > config.max_buttons:
+        return "cabinet-buttons"
+    screen = config.cabinet_screen or "any"
+    if screen != "any" and record.get("dp"):
+        vertical = (record["dp"].get("rotate") or 0) in (90, 270)
+        if vertical != (screen == "vertical"):
+            return "cabinet-screen"
+    return None
 
 
 def filter_machines(machines, screenless_names, config, tally=None, rejects=None):
@@ -133,6 +168,11 @@ def filter_machines(machines, screenless_names, config, tally=None, rejects=None
         # romset whose XML does not follow that rule.
         if record["st"] != "good" and record["em"] != "good":
             drop("not-working")
+            continue
+
+        misfit = _cabinet_misfit(record, config)
+        if misfit:
+            drop(misfit)
             continue
 
         mame_list[name] = _entry(record)
@@ -227,30 +267,40 @@ def categorize(mame_list, catlist, config, reporter=None):
 # "(World 910522)", "(bootleg of Japan version)". Only the brackets: "American
 # Soccer" and "U.S. Navy" are titles, not regions.
 REGION_PATTERNS = (
-    ("World", r"\bWorld\b"),
-    ("USA", r"\bUSA?\b|\bU\.S\.(?:A\.)?"),
-    ("Europe", r"\bEuro(?:pe|pean)?\b"),
+    # Not "World Cup '90 hardware" or "Fun World", which are names, not markets.
+    ("World", r"(?<!Fun )\bWorld\b(?!\s*Cup)"),
+    ("USA", r"\bUSA?\b|\bU\.S\.(?:A\.)?|(?<!Latin )(?<!South )\bAmericas?\b"),
+    ("Europe", r"\bEuro(?:pe|pean)?\b|\bGreece\b|\bGreek\b|\bRussian?\b|\bAustria\b"
+               r"|\bSweden\b|\bSwedish\b|\bDenmark\b|\bSwitzerland\b|\bFinland\b"
+               r"|\bBelgium\b|\bHolland\b|\bNetherlands\b|\bDutch\b|\bPortug(?:al|uese)\b"
+               r"|\bPol(?:and|ish)\b|\bNorway\b|\bHungar(?:y|ian)\b|\bCzech\b"),
     ("Japan", r"\bJapan(?:ese)?\b|\bJPN\b"),
     ("Asia", r"\bAsia\b"),
-    ("Korea", r"\bKorea\b"),
-    ("Taiwan", r"\bTaiwan\b"),
+    ("Korea", r"\bKorean?\b"),
+    ("Taiwan", r"\bTaiwan(?:ese)?\b"),
     ("Hong Kong", r"\bHong Kong\b"),
-    ("China", r"\bChina\b"),
+    ("China", r"\bChina\b|\bChinese\b"),
     ("Brazil", r"\bBrazil\b"),
-    ("Spain", r"\bSpain\b"),
-    ("Italy", r"\bItaly\b"),
-    ("France", r"\bFrance\b"),
-    ("Germany", r"\bGermany\b"),
+    ("Latin America", r"\bHispanic\b|\bLatin America\b|\bSouth America\b|\bMexico\b"
+                      r"|\bArgentina\b|\bChile\b"),
+    ("Canada", r"\bCanada\b"),
+    ("Spain", r"\bSpain\b|\bSpanish\b"),
+    ("Italy", r"\bItaly\b|\bItalian\b"),
+    ("France", r"\bFrance\b|\bFrench\b"),
+    ("Germany", r"\bGerman(?:y)?\b"),
     ("UK", r"\bUK\b"),
-    ("Australia", r"\bAustralia\b"),
+    ("Oceania", r"\bAustralia\b|\bNew Zealand\b|\bOceania\b"),
+    # MAME's word for the overseas release of a Japanese board.
+    ("Export", r"\bExport\b"),
 )
-REGIONS = tuple(name for name, _pattern in REGION_PATTERNS)
+REGIONS = tuple(name for name, _pattern in REGION_PATTERNS if name != "Export")
 # A country's release is also its continent's: with Europe preferred, "(UK)" and
-# "(Germany)" versions are European ones and stay. Listing the country itself still
-# works, and ranks it on its own.
+# "(German)" versions are European ones and stay. Listing the country itself still
+# works, and ranks it on its own. MAME's "(Export)" is the release for everywhere but
+# Japan, which is what World means.
 PART_OF = {"UK": "Europe", "Germany": "Europe", "Italy": "Europe", "Spain": "Europe",
            "France": "Europe", "Hong Kong": "Asia", "Taiwan": "Asia", "Korea": "Asia",
-           "China": "Asia"}
+           "China": "Asia", "Brazil": "Latin America", "Export": "World"}
 _REGION_RES = tuple((name, re.compile(pattern, re.IGNORECASE))
                     for name, pattern in REGION_PATTERNS)
 _BRACKETS = re.compile(r"\(([^)]*)\)")
@@ -277,6 +327,14 @@ def _is_proper(description):
                    for group in _BRACKETS.findall(description or ""))
 
 
+def _standing(machine, allow_mature=True):
+    """Still in the running: not left out by another rule, and not an adult title
+    the settings will drop later -- keeping that one would lose the whole game."""
+    if machine.get("excluded"):
+        return False
+    return allow_mature or sources.MATURE_MARKER not in (machine.get("category") or "")
+
+
 def _families(mame_list):
     families = {}
     for name, machine in mame_list.items():
@@ -284,7 +342,7 @@ def _families(mame_list):
     return families
 
 
-def prefer_regions(mame_list, preferred, reporter=None):
+def prefer_regions(mame_list, preferred, reporter=None, allow_mature=True):
     """Set aside a version from elsewhere when its family has a preferred one.
 
     The user's exclude list held 1,555 Japan releases by name. As a rule: in a family
@@ -309,7 +367,7 @@ def prefer_regions(mame_list, preferred, reporter=None):
         regions = {name: _placed(regions_of(mame_list[name].get("description")))
                    for name in members}
         if not any((regions[name] & wanted or not regions[name])
-                   and not mame_list[name].get("excluded")
+                   and _standing(mame_list[name], allow_mature)
                    and _is_proper(mame_list[name].get("description"))
                    for name in members):
             continue
@@ -326,15 +384,17 @@ def prefer_regions(mame_list, preferred, reporter=None):
     return mame_list
 
 
-def collapse_clones(mame_list, reporter=None, preferred=None):
+def collapse_clones(mame_list, reporter=None, preferred=None, allow_mature=True):
     """One game, one ROM: keep one version of each family and set the others aside.
 
     `dlair` ships as four revisions at 11.5 GB each and `thayers`/`thayersa` at 16.1 GB
     each -- on this set the saving runs to tens of gigabytes, and the copies are the
     same game.
 
-    Which one: the best-placed version by `preferred` region, a proper set before a
-    bootleg, then the parent, then the first by name -- arbitrary but predictable.
+    Which one: a proper set before a bootleg or a hack, then the best-placed version
+    by `preferred` region, then the parent, then the first by name -- arbitrary but
+    predictable. Proper first: ranked the other way, "Wonder Boy (US bootleg)" was
+    kept over Sega's own set because it said US.
     Only among the versions that survived the other rules: a parent some other rule
     left out (a region, a name on the exclude list) used to be kept anyway, and the
     clone that should have stood in for it went with the rest, losing the game.
@@ -348,11 +408,11 @@ def collapse_clones(mame_list, reporter=None, preferred=None):
         placed = min((order[region]
                       for region in _placed(regions_of(machine.get("description")))
                       if region in order), default=last)
-        return (placed, not _is_proper(machine.get("description")), name != parent, name)
+        return (not _is_proper(machine.get("description")), placed, name != parent, name)
 
     keep = set()
     for parent, members in _families(mame_list).items():
-        standing = [name for name in members if not mame_list[name].get("excluded")]
+        standing = [name for name in members if _standing(mame_list[name], allow_mature)]
         if not standing:
             continue
         if order:
@@ -363,10 +423,9 @@ def collapse_clones(mame_list, reporter=None, preferred=None):
             keep.add(sorted(standing)[0])
 
     dropped = [name for name, machine in mame_list.items()
-               if name not in keep and not machine.get("excluded")]
+               if name not in keep and _standing(machine, allow_mature)]
     for name in dropped:
         mame_list[name]["excluded"] = True
-        mame_list[name]["clone_of_kept"] = True
         mame_list[name]["set_aside"] = "another-version"
 
     if dropped:

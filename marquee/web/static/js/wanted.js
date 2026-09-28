@@ -5,7 +5,7 @@
    cost" deserves a page rather than a wall of names in a log. */
 
 import { icon } from './icons.js';
-import { $, append, clear, count, el, human, plural, sortControl } from './util.js';
+import { $, append, clear, count, el, estimateText, human, plural, sortControl } from './util.js';
 import { api, lock, post } from './api.js';
 
 let data = null;
@@ -295,7 +295,8 @@ function fetchPanel() {
             `${answer.bytes_human} over the wire: `
             + `${count(answer.machines)} ROM${answer.machines === 1 ? '' : 's'}`
             + (answer.disks ? ` and ${count(answer.disks)} disk${answer.disks === 1 ? '' : 's'}` : '')
-            + ` — the published sets total ${answer.set_bytes_human}.`),
+            + ` — the published sets total ${answer.set_bytes_human}.`
+            + (estimateText(answer.estimate) ? ` Arriving in ${estimateText(answer.estimate)}` : '')),
           el('table', { class: 'grid', style: 'margin:12px 0' },
             el('tbody', {}, parts.map((part) => el('tr', { style: 'cursor:default' },
               el('td', {}, el('b', { text: part.kind === 'chds' ? 'Disks' : 'ROMs' }),

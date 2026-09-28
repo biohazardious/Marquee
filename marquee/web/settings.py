@@ -154,6 +154,11 @@ class SettingsMixin:
             "ignore_paths": config.ignore_paths,
             "preferred_regions": config.preferred_regions,
             "regions": list(catalog.REGIONS),
+            "cabinet_controls": config.cabinet_controls,
+            "max_buttons": config.max_buttons or 0,
+            "cabinet_screen": config.cabinet_screen or "any",
+            "control_groups": [{"key": key, "label": label, "types": list(kinds)}
+                               for key, label, kinds in catalog.CONTROL_GROUPS],
             "settings_path": self.settings_path,
             "mame_version": config.mame_version,
             "download_client": config.download_client or "",
@@ -220,14 +225,28 @@ class SettingsMixin:
                                    f"Known: {', '.join(catalog.REGIONS)}.")
             # Order kept, repeats dropped: the order is what 1G1R ranks by.
             overrides["preferred_regions"] = list(dict.fromkeys(body["preferred_regions"]))
+        if isinstance(body.get("cabinet_controls"), list):
+            known = {key for key, _label, _kinds in catalog.CONTROL_GROUPS}
+            unknown = [entry for entry in body["cabinet_controls"]
+                       if not isinstance(entry, str) or entry not in known]
+            if unknown:
+                raise MarqueeError(f"Unknown control(s): {', '.join(map(str, unknown))}.")
+            overrides["cabinet_controls"] = [key for key, _label, _kinds
+                                             in catalog.CONTROL_GROUPS
+                                             if key in body["cabinet_controls"]]
+        if body.get("max_buttons") is not None:
+            buttons = body["max_buttons"]
+            if isinstance(buttons, bool) or not isinstance(buttons, int) or buttons < 0:
+                raise MarqueeError("max_buttons should be a number, 0 for any.")
+            overrides["max_buttons"] = buttons
+        if body.get("cabinet_screen") is not None:
+            if body["cabinet_screen"] not in catalog.SCREENS:
+                raise MarqueeError(f"cabinet_screen is one of {', '.join(catalog.SCREENS)}.")
+            overrides["cabinet_screen"] = body["cabinet_screen"]
         if isinstance(body.get("ignore_paths"), list):
             if not all(isinstance(entry, str) for entry in body["ignore_paths"]):
                 raise MarqueeError("ignore_paths should be a list of paths.")
-            climbing = [entry for entry in body["ignore_paths"]
-                        if ".." in entry.replace("\\", "/").split("/")]
-            if climbing:
-                raise MarqueeError(f"A path to leave alone is inside the library; "
-                                   f"'..' leads out of it: {climbing[0]}")
+            _no_climbing(body["ignore_paths"])
             overrides["ignore_paths"] = [entry.strip() for entry in body["ignore_paths"]
                                          if entry.strip()]
         # The chosen version belongs to the configuration too: it is what gets saved and
@@ -270,6 +289,7 @@ class SettingsMixin:
                   if isinstance(entry, str) and entry.strip()]
         if not wanted:
             raise MarqueeError("Name the files to leave alone.")
+        _no_climbing(wanted)
         if self.job.busy:
             # Nothing saved either: a transfer or a check in flight would act on the
             # list it started with, and a check re-diffing afterwards would bring the
@@ -354,3 +374,12 @@ def _roots():
         if candidate and os.path.isdir(candidate) and candidate not in found:
             found.append(candidate)
     return found
+
+
+def _no_climbing(entries):
+    """A path to leave alone starts at the library's top; '..' leads out of it.
+    Stripped first: ' ../x' split into ' ..' and 'x' and passed."""
+    for entry in entries:
+        if ".." in entry.strip().replace("\\", "/").split("/"):
+            raise MarqueeError(f"A path to leave alone is inside the library; "
+                               f"'..' leads out of it: {entry.strip()}")

@@ -386,7 +386,7 @@ def _disk_owners(plan):
     for source in (plan, getattr(plan, "left_out", None)):
         if source is None:
             continue
-        for item in source.wanted:
+        for item in list(source.wanted) + list(getattr(source, "excluded_items", ())):
             for disk in item.disks:
                 owners.setdefault(disk, item)
     return owners
@@ -995,6 +995,9 @@ def built_from(config):
         "parents_only": bool(config.parents_only),
         # In order: with parents_only, the order is which version is kept.
         "preferred_regions": list(config.preferred_regions or []),
+        "cabinet_controls": sorted(config.cabinet_controls or []),
+        "max_buttons": config.max_buttons or 0,
+        "cabinet_screen": config.cabinet_screen or "any",
         "mature_rom_folder": config.mature_rom_folder or "",
         # Which folder a game the console cannot run is filed under.
         "console_mame_version": config.console_mame_version or "",

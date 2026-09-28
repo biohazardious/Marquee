@@ -172,6 +172,13 @@ def _existing(backend):
             f"Move it aside to have a new one written.") from error
 
 
+def _rated(text):
+    try:
+        return float(text or 0) > 0
+    except ValueError:
+        return False
+
+
 def _path_of(game):
     path = (game.findtext("path") or "").strip().replace("\\", "/")
     return path[2:] if path.startswith("./") else path
@@ -215,13 +222,18 @@ def merge(existing, fresh):
         previous = matched.get(index)
         if previous is not None:
             game.attrib = {**previous.attrib, **game.attrib}
-            theirs = {child.tag for child in previous}
+            # A rating of 0 or nothing is no rating: a scraper writes "0" for a game
+            # it found no score for, and that is not somebody's opinion to keep.
+            theirs = {child.tag for child in previous
+                      if child.tag not in OFFERED or _rated(child.text)}
             for child in [child for child in game
                           if child.tag in OFFERED and child.tag in theirs]:
                 game.remove(child)
             written = {child.tag for child in game}
             for child in previous:
                 if child.tag in OWNED:
+                    continue
+                if child.tag in OFFERED and child.tag not in theirs:
                     continue
                 if child.tag in OWNED_WHEN_SET and child.tag in written:
                     continue

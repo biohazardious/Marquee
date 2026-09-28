@@ -73,6 +73,18 @@ export function duration(seconds) {
   return `${Math.floor(seconds)}s`;
 }
 
+/* How long a fetch should take, from the rate Marquee's own downloads ran at -- or
+   nothing, when none has been seen. Always says which rate, since it is a guess. */
+export function estimateText(estimate) {
+  if (!estimate || !estimate.seconds) return '';
+  const s = estimate.seconds;
+  const span = s >= 2 * 86400 ? `about ${Math.round(s / 86400)} days`
+    : s >= 3600 ? `about ${duration(s)}`
+      : `about ${Math.max(1, Math.round(s / 60))} minutes`;
+  return `${span} at ${estimate.rate_human}, the pace Marquee’s downloads ran at `
+    + `(last seen ${ago(estimate.seen_at)}).`;
+}
+
 /* "just now", "40 minutes ago", "3 days ago" for a unix time in seconds. */
 export function ago(when) {
   if (!when) return '';
@@ -204,6 +216,15 @@ export function badges(machine) {
                           text: 'IMPERFECT' }));
   }
   if (machine.mature) out.push(el('span', { class: 'badge adult', text: '18+' }));
+  // Set aside for another version of the same game: listed so it can be looked at,
+  // not in the library, and not something a tick box brings back.
+  if (machine.reason === 'other-region') {
+    out.push(el('span', { class: 'badge keep', title: 'A version from a preferred region is kept',
+                          text: 'OTHER REGION KEPT' }));
+  } else if (machine.reason === 'another-version') {
+    out.push(el('span', { class: 'badge keep', title: 'One game, one ROM: another version is kept',
+                          text: 'OTHER VERSION KEPT' }));
+  }
   // The console's MAME cannot start it: filed under its own folder, and said so here.
   if (machine.console === 'newer') {
     out.push(el('span', { class: 'badge flaw', title: 'The console\u2019s MAME does not have this machine',
@@ -214,8 +235,10 @@ export function badges(machine) {
   }
   // In the source folder but not finished -- a placeholder the torrent client has
   // allocated, or a download on its way. Not "missing": it is coming.
+  // A set-aside version is not wanted, so "missing" would read as "go and fetch it".
+  const setAside = machine.reason === 'other-region' || machine.reason === 'another-version';
   if (machine.partial) out.push(el('span', { class: 'badge move', text: 'downloading' }));
-  else if (machine.status) out.push(el('span', { class: `badge ${machine.status}`, text: machine.status }));
+  else if (machine.status && !setAside) out.push(el('span', { class: `badge ${machine.status}`, text: machine.status }));
   return out;
 }
 

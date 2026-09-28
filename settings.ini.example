@@ -12,8 +12,22 @@ mame_version =
 allow_mature = True
 mature_rom_folder = ZZ-Adult
 
-; One game, one ROM: keep each family's parent and leave its other versions out.
+; One game, one ROM: keep one version of each game -- the parent, or with preferred
+; regions the best-placed proper release -- and leave the others out.
 parents_only = False
+
+; Regions to prefer, best first -- e.g. ['World', 'USA', 'Europe']. A version from
+; anywhere else is left out when the game has one from here; a game released only
+; elsewhere stays. [] is off.
+preferred_regions = []
+
+; What the cabinet can play. Controls it has, from: joystick, twin, wheel, spinner,
+; trackball, lightgun, panel -- a game needing anything else is left out; [] is no
+; rule. The most buttons a player has (0 is any), and the screen: any, horizontal or
+; vertical.
+cabinet_controls = []
+max_buttons = 0
+cabinet_screen = any
 
 ; What the console sees: one gamelist.xml at the library root, and the artwork
 ; beside the games.

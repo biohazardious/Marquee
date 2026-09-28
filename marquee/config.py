@@ -34,7 +34,8 @@ class Config:
     copy_path: str = None
 
     allow_mature: bool = True
-    # One game, one ROM: keep each family's parent and set its other versions aside.
+    # One game, one ROM: keep one version of each family (the parent, unless
+    # preferred_regions ranks another first) and set the others aside.
     parents_only: bool = False
     # Write gamelist.xml into every destination folder, so EmulationStation shows
     # titles, years and artwork rather than a list of eight-letter filenames.
@@ -52,6 +53,11 @@ class Config:
     # else is set aside when its family has one from here, and with parents_only the
     # order picks which version is the one. Empty is off.
     preferred_regions: list = field(default_factory=list)
+    # What the cabinet can play (see catalog.CONTROL_GROUPS). An empty list is no rule;
+    # 0 buttons is any number; the screen is "any", "horizontal" or "vertical".
+    cabinet_controls: list = field(default_factory=list)
+    max_buttons: int = 0
+    cabinet_screen: str = "any"
 
     # The MAME version the source romset is. Chosen once and remembered; both the XML
     # and the catlist are then fetched for exactly this release.
@@ -160,7 +166,7 @@ def read_settings_file(path):
     config.allow_mature = flag("allow_mature", True)
 
     for key in ("blacklist_genres", "blacklist_categories", "blacklist_roms",
-                "ignore_paths", "preferred_regions"):
+                "ignore_paths", "preferred_regions", "cabinet_controls"):
         raw = values.get(key)
         if raw is None:
             continue
@@ -197,6 +203,16 @@ def read_settings_file(path):
         if values.get(key):
             setattr(config, key, values[key])
 
+    if values.get("max_buttons"):
+        try:
+            config.max_buttons = max(0, int(values["max_buttons"]))
+        except ValueError as error:
+            raise ConfigError(f"'max_buttons' in {path} must be a number, "
+                              f"not '{values['max_buttons']}'.") from error
+    if values.get("cabinet_screen"):
+        config.cabinet_screen = values["cabinet_screen"].strip().lower()
+    _check_choices(config, path)
+
     for key, fallback in (("parents_only", False),
                           ("write_gamelist", True), ("copy_artwork", True)):
         if key in values:
@@ -207,6 +223,41 @@ def read_settings_file(path):
 
     config.obsolete_keys = [key for key in ("genre_ini",) if values.get(key)]
     return config
+
+
+def _check_choices(config, path):
+    """Hold the hand-editable choices to the values the rules know.
+
+    The file says it is safe to edit by hand, and the page is not the only way in: a
+    `cabinet_controls = ['Joystick']` with a capital J matched no group and left 25 of
+    12,027 games in the plan, and `cabinet_screen = portrait` read as horizontal. Case
+    is forgiven; anything else stops with the list of what is known.
+    """
+    from . import acquisition, catalog
+
+    def canon(key, given, known):
+        by_lower = {name.lower(): name for name in known}
+        out, unknown = [], []
+        for entry in given:
+            name = by_lower.get(entry.strip().lower())
+            (out if name else unknown).append(name or entry)
+        if unknown:
+            raise ConfigError(f"'{key}' in {path} has {', '.join(map(repr, unknown))}; "
+                              f"known: {', '.join(known)}.")
+        return list(dict.fromkeys(out))
+
+    config.preferred_regions = canon("preferred_regions", config.preferred_regions,
+                                     catalog.REGIONS)
+    config.cabinet_controls = canon("cabinet_controls", config.cabinet_controls,
+                                    [key for key, _label, _kinds in catalog.CONTROL_GROUPS])
+    if config.cabinet_screen not in catalog.SCREENS:
+        raise ConfigError(f"'cabinet_screen' in {path} is one of "
+                          f"{', '.join(catalog.SCREENS)}, not '{config.cabinet_screen}'.")
+    if config.remote_path_mappings:
+        try:
+            acquisition.parse_mappings(config.remote_path_mappings)
+        except ConfigError as error:
+            raise ConfigError(f"{error} (in {path})") from error
 
 
 SETTINGS_NAME = "settings.ini"
@@ -254,13 +305,22 @@ console_mame_version = {console_mame_version}
 version_mismatch_folder = {version_mismatch_folder}
 missing_rom_folder = {missing_rom_folder}
 
-; One game, one ROM: keep each family's parent and leave its other versions out.
+; One game, one ROM: keep one version of each game -- the parent, or with preferred
+; regions the best-placed proper release -- and leave the others out.
 parents_only = {parents_only}
 
 ; Regions to prefer, best first -- e.g. ['World', 'USA', 'Europe']. A version from
 ; anywhere else is left out when the game has one from here; a game released only
 ; elsewhere stays. With parents_only, the first region that has a version wins.
 preferred_regions = {preferred_regions}
+
+; What the cabinet can play. Controls it has, from: joystick, twin, wheel, spinner,
+; trackball, lightgun, panel -- a game needing anything else is left out; [] is no
+; rule. The most buttons a player has (0 is any), and the screen: any, horizontal or
+; vertical.
+cabinet_controls = {cabinet_controls}
+max_buttons = {max_buttons}
+cabinet_screen = {cabinet_screen}
 
 ; What the console sees: one gamelist.xml at the library root, and the artwork
 ; beside the games.
@@ -376,6 +436,9 @@ def write_settings_file(path, config):
         missing_rom_folder=_blank(config.missing_rom_folder),
         parents_only=config.parents_only,
         preferred_regions=_format_list(config.preferred_regions),
+        cabinet_controls=_format_list(config.cabinet_controls),
+        max_buttons=config.max_buttons or 0,
+        cabinet_screen=config.cabinet_screen or "any",
         write_gamelist=config.write_gamelist, copy_artwork=config.copy_artwork,
         mame_version=config.mame_version or "",
         blacklist_genres=_format_list(config.blacklist_genres),

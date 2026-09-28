@@ -7,7 +7,22 @@ import { browse, post, state, testClient } from './api.js';
 let current = null;
 let refreshHook = null;
 
-export function adopt(config) { current = config || {}; }
+export function adopt(config) {
+  current = config || {};
+  refreshIgnored(current.ignore_paths || []);
+}
+
+/* Redraw a box without losing the keyboard's place: the control that had focus is
+   found again by its data-focus key, or the box's first control takes it. Without
+   this every tick, move or remove sent focus back to the top of the page. */
+function keepFocus(box, draw) {
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  draw();
+  if (had === null || had === undefined) return;
+  const again = box.querySelector(`[data-focus="${CSS.escape(had)}"]`)
+    || box.querySelector('button:not([disabled])');
+  again?.focus();
+}
 
 /* app.js owns the releases poll; the Fetch button here has to be able to start it,
    or the table it fetched never appears until the page is reloaded. */
@@ -31,10 +46,13 @@ export function values() {
     download_password: read('download_password'),
     download_dir: read('download_dir'),
     remote_path_mappings: $('remoteMappings') ? mappingText() : undefined,
-    ignore_paths: $('ignoreList') ? [...ignored] : undefined,
+    ignore_paths: $('ignoreList') ? ignoredWithPending() : undefined,
     hardlink: $('hardlink') ? { auto: 'auto', on: true, off: false }[$('hardlink').value] : undefined,
     parents_only: checked('parents_only'),
     preferred_regions: $('preferredRegions') ? [...regionOrder] : undefined,
+    cabinet_controls: $('cabinetControls') ? [...cabinetHave] : undefined,
+    max_buttons: $('max_buttons') ? Number($('max_buttons').value) : undefined,
+    cabinet_screen: read('cabinet_screen'),
     write_gamelist: checked('write_gamelist'),
     copy_artwork: checked('copy_artwork'),
     allow_mature: checked('allow_mature'),
@@ -243,7 +261,8 @@ export function render() {
           el('div', { style: 'flex:1' }, field('version_mismatch_folder', 'Needs a newer MAME',
             null, config.version_mismatch_folder)),
           el('div', { style: 'flex:1' }, field('missing_rom_folder', 'Missing a ROM',
-            null, config.missing_rom_folder))))),
+            null, config.missing_rom_folder))),
+        cabinetField(config))),
 
     el('div', { class: 'panel' },
       el('h2', {}, 'Download client',
@@ -366,7 +385,7 @@ function regionsField(config) {
   const move = (index, step) => {
     const [region] = regionOrder.splice(index, 1);
     regionOrder.splice(index + step, 0, region);
-    draw();
+    keepFocus(box, draw);
   };
   const draw = () => {
     clear(box);
@@ -376,21 +395,23 @@ function regionsField(config) {
         el('span', { class: 'chip-text', text: region }),
         el('button', { type: 'button', class: 'mini', text: '‹', title: 'Earlier',
           'aria-label': `Move ${region} earlier`, disabled: index === 0,
-          onclick: () => move(index, -1) }),
+          data: { focus: `up:${region}` }, onclick: () => move(index, -1) }),
         el('button', { type: 'button', class: 'mini', text: '›', title: 'Later',
           'aria-label': `Move ${region} later`, disabled: index === regionOrder.length - 1,
-          onclick: () => move(index, 1) }),
+          data: { focus: `down:${region}` }, onclick: () => move(index, 1) }),
         el('button', { type: 'button', class: 'mini', text: '×', title: 'Remove',
-          'aria-label': `Remove ${region}`,
-          onclick: () => { regionOrder.splice(index, 1); draw(); } })))
+          'aria-label': `Remove ${region}`, data: { focus: `remove:${region}` },
+          onclick: () => { regionOrder.splice(index, 1); keepFocus(box, draw); } })))
       : el('span', { class: 'muted small', text: 'Off — every version is kept, whatever its region.' })));
     const rest = known.filter((region) => !regionOrder.includes(region));
     box.append(el('div', { class: 'chips offer' },
       regionOrder.length ? null : el('button', { type: 'button', class: 'btn sm',
         text: 'World, USA, Europe',
-        onclick: () => { regionOrder = ['World', 'USA', 'Europe']; draw(); } }),
+        data: { focus: 'preset' },
+        onclick: () => { regionOrder = ['World', 'USA', 'Europe']; keepFocus(box, draw); } }),
       rest.map((region) => el('button', { type: 'button', class: 'chip add', text: `+ ${region}`,
-        onclick: () => { regionOrder.push(region); draw(); } }))));
+        data: { focus: `add:${region}` },
+        onclick: () => { regionOrder.push(region); keepFocus(box, draw); } }))));
   };
   draw();
   return el('div', { class: 'fld' },
@@ -403,17 +424,117 @@ function regionsField(config) {
       + 'Korea as Asia). With One game, one ROM, the first region that has a version wins.' }));
 }
 
+/* ---------------- what the cabinet can play ---------------- */
+
+/* The controls a cabinet has, switched on and off rather than typed; a game needing
+   one that is off goes to Left out with the reason. Nothing switched on is no rule. */
+let cabinetHave = new Set();
+
+/* The casino and mahjong panel is on in both: whether those games are wanted is the
+   genre choice's to say. Measured on the live selection, leaving it off took 2,069
+   slot, gambling and mahjong machines with it -- two thirds of what a gamepad
+   "could not play". */
+const CABINETS = [
+  ['Gamepad', ['joystick', 'twin', 'wheel', 'panel']],
+  ['Arcade stick', ['joystick', 'panel']],
+];
+
+function cabinetField(config) {
+  cabinetHave = new Set(config.cabinet_controls || []);
+  const groups = config.control_groups || [];
+  const box = el('div', { id: 'cabinetControls' });
+  const draw = () => {
+    clear(box);
+    box.append(el('div', { class: 'chips' }, groups.map((group) => {
+      const on = cabinetHave.has(group.key);
+      return el('button', { type: 'button', class: `chip toggle ${on ? 'on' : ''}`,
+        'aria-pressed': on ? 'true' : 'false', title: `MAME: ${group.types.join(', ')}`,
+        data: { focus: `toggle:${group.key}` },
+        onclick: () => {
+          if (on) cabinetHave.delete(group.key); else cabinetHave.add(group.key);
+          keepFocus(box, draw);
+        } },
+      el('span', { class: 'tick', 'aria-hidden': 'true', text: on ? '✓' : '' }),
+      el('span', { class: 'chip-text', text: group.label }));
+    })));
+    box.append(el('div', { class: 'chips offer' },
+      CABINETS.map(([label, keys]) => el('button', { type: 'button', class: 'btn sm', text: label,
+        data: { focus: `preset:${label}` },
+        onclick: () => { cabinetHave = new Set(keys); keepFocus(box, draw); } })),
+      cabinetHave.size ? el('button', { type: 'button', class: 'btn sm ghost', text: 'No rule',
+        data: { focus: 'none' },
+        onclick: () => { cabinetHave = new Set(); keepFocus(box, draw); } }) : null),
+    el('div', { class: 'hint', text: cabinetHave.size
+      ? 'A game that needs a control switched off here goes to Left out, with the reason.'
+      : 'Off — every game is kept, whatever controls it needs.' }));
+  };
+  draw();
+  // A count written into settings.ini by hand that the menu does not list is offered
+  // as it is; shown as "Any", one Save would have quietly lifted the limit.
+  const saved = Number(config.max_buttons || 0);
+  const counts = [[0, 'Any number'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'],
+    [6, '6'], [8, '8']];
+  if (!counts.some(([value]) => value === saved)) {
+    counts.push([saved, String(saved)]);
+    counts.sort((a, b) => a[0] - b[0]);
+  }
+  const buttons = el('select', { id: 'max_buttons' },
+    counts.map(([value, text]) => el('option', { value, text, selected: saved === value })));
+  const screen = el('select', { id: 'cabinet_screen' },
+    [['any', 'Either way'], ['horizontal', 'Horizontal only'], ['vertical', 'Vertical only']]
+      .map(([value, text]) => el('option', { value, text,
+        selected: (config.cabinet_screen || 'any') === value })));
+  return el('div', { class: 'fld', style: 'margin-top:6px' },
+    el('span', { class: 'fld-label' }, el('b', { text: 'The cabinet' }),
+      el('em', { text: ' — the controls it has' })),
+    box,
+    el('div', { class: 'rowflex', style: 'gap:14px;align-items:flex-start;margin-top:12px' },
+      el('label', { class: 'fld', style: 'flex:1;margin-bottom:0' },
+        el('span', {}, 'Buttons per player'), buttons),
+      el('label', { class: 'fld', style: 'flex:1;margin-bottom:0' },
+        el('span', {}, 'Screen'), screen)));
+}
+
 /* ---------------- things in the library to leave alone ---------------- */
 
 /* A list with a remove button on each entry, not a textarea: what is there is what
    is listed, and an entry cannot quietly pick up a stray space or a second line. */
 let ignored = [];
+// What the list was drawn from, and how to draw it again: the Transfer page's Ignore
+// saves to this same list from elsewhere, and the Settings page stays in the DOM
+// while hidden -- a Build plan from any page read the old list and undid the Ignore.
+let ignoredDrawn = [];
+let ignoreRedraw = null;
+let ignoreInput = null;
+
+function tidyIgnore(text) {
+  return (text || '').trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '');
+}
+
+/* The list, plus whatever is typed in the box and not yet added -- Save used to say
+   "saved" and leave it behind. Something that leads out of the library is left for
+   the box to complain about. */
+function ignoredWithPending() {
+  const pending = tidyIgnore(ignoreInput?.value);
+  if (!pending || pending.split('/').includes('..') || ignored.includes(pending)) return [...ignored];
+  return [...ignored, pending];
+}
+
+function refreshIgnored(list) {
+  const same = (a, b) => a.length === b.length && a.every((entry, i) => entry === b[i]);
+  if (!ignoreRedraw || !same(ignored, ignoredDrawn) || same(list, ignoredDrawn)) return;
+  ignored = [...list];
+  ignoredDrawn = [...list];
+  ignoreRedraw();
+}
 
 function ignoreField(config) {
   ignored = [...(config.ignore_paths || [])];
+  ignoredDrawn = [...ignored];
   const list = el('div', { id: 'ignoreList', class: 'chips' });
   const input = el('input', { type: 'text', placeholder: 'neogeo.zip  or  *.zip',
     'aria-label': 'A file or pattern to leave alone' });
+  ignoreInput = input;
   const problem = el('div', { class: 'hint bad-text' });
   const draw = () => {
     clear(list);
@@ -421,12 +542,13 @@ function ignoreField(config) {
       ? ignored.map((entry, index) => el('span', { class: 'chip on mono' },
         el('span', { class: 'chip-text', text: entry }),
         el('button', { type: 'button', class: 'mini', text: '×', title: 'Remove',
-          'aria-label': `Stop leaving ${entry} alone`,
-          onclick: () => { ignored.splice(index, 1); draw(); } })))
+          'aria-label': `Stop leaving ${entry} alone`, data: { focus: `remove:${entry}` },
+          onclick: () => { ignored.splice(index, 1); keepFocus(list, draw); } })))
       : el('span', { class: 'muted small', text: 'Nothing — every file in the library is Marquee’s to manage.' }));
   };
+  ignoreRedraw = draw;
   const add = () => {
-    const entry = input.value.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '');
+    const entry = tidyIgnore(input.value);
     problem.textContent = '';
     if (!entry) return;
     if (entry.split('/').includes('..')) {
@@ -477,15 +599,26 @@ function parseMappings(text) {
     });
 }
 
+/* Only whole pairs. A row with one side empty was sent as it was, and the server's
+   "needs both sides" then failed every Save and every Build plan -- from any page,
+   with qBittorrent's side impossible to fill while the client was down. It is marked
+   on the page instead, and left out until it is whole. */
 function mappingText() {
-  return [...document.querySelectorAll('#remoteMappings .maprow')]
-    .map((row) => [row.querySelector('select').value, row.querySelector('input').value.trim()])
-    .filter(([remote, local]) => remote || local)
-    .map(([remote, local]) => `${remote} -> ${local}`)
-    .join('\n');
+  const rows = [...document.querySelectorAll('#remoteMappings .maprow')];
+  const pairs = [];
+  for (const row of rows) {
+    const remote = row.querySelector('select').value;
+    const local = row.querySelector('input').value.trim();
+    row.classList.toggle('incomplete', Boolean(remote) !== Boolean(local));
+    if (remote && local) pairs.push(`${remote} -> ${local}`);
+  }
+  return pairs.join('\n');
 }
 
 function mappingRow([remote, local]) {
+  // The client's folders come without a trailing slash; a saved one with it would
+  // otherwise sit in the menu as a second, identical-looking choice.
+  remote = remote && remote !== '/' ? remote.replace(/\/+$/, '') : remote;
   const known = [...new Set([...(clientPaths || []), remote].filter(Boolean))].sort();
   const select = el('select', { 'aria-label': 'qBittorrent’s folder' },
     el('option', { value: '', text: clientPaths === null
@@ -512,25 +645,35 @@ function drawMappings(rows) {
     clientPathsError && !(clientPaths || []).length
       ? el('div', { class: 'hint', text: `qBittorrent’s folders cannot be listed yet: ${clientPathsError}` })
       : null,
+    el('div', { class: 'hint incomplete-note', text:
+      'A row with one side empty is not saved until both are filled.' }),
     el('button', { type: 'button', class: 'btn sm', text: '+ Add a mapping',
       onclick: (event) => event.target.before(mappingRow(['', ''])) }));
 }
 
+/* The rows on screen, half-filled ones included, for a redraw that must keep them. */
+function rowsOnScreen() {
+  return [...mappingBox.querySelectorAll('.maprow')].map((row) =>
+    [row.querySelector('select').value, row.querySelector('input').value.trim()]);
+}
+
 async function loadClientPaths() {
-  if (!mappingBox) return;
-  // Kept as they are on screen, not as they were saved: a row half filled in
-  // before the list arrived must not be thrown away by it.
-  const rows = $('remoteMappings') && $('remoteMappings').querySelector('.maprow')
-    ? parseMappings(mappingText()) : mappingRowsSeed;
+  const box = mappingBox;
+  if (!box) return;
+  let answer;
   try {
-    const answer = await post('/api/client/paths', values());
-    clientPaths = answer.paths || [];
-    clientPathsError = answer.error || '';
+    answer = await post('/api/client/paths', values());
   } catch (error) {
-    clientPaths = [];
-    clientPathsError = error.message;
+    answer = { paths: [], error: error.message };
   }
-  drawMappings(rows);
+  // Settings drawn again while this was out: it belongs to a box nobody sees.
+  if (box !== mappingBox) return;
+  clientPaths = answer.paths || [];
+  clientPathsError = answer.error || '';
+  // Read after the answer, not before: qBittorrent can take a minute to reply, and
+  // a row added or browsed to meanwhile was drawn over by the rows as they had been.
+  // An empty screen is an empty list -- not a cue to bring the saved rows back.
+  drawMappings(box.isConnected ? rowsOnScreen() : mappingRowsSeed);
 }
 
 function mappingsField(config) {

@@ -56,7 +56,9 @@ class PlannedItem:
     # Filed under the adult folder. Kept on the item so the library can be filtered by
     # it without re-deriving the rule from the category string.
     mature: bool = False
-    # Why this machine is not in the library. Only set on the left-out catalogue.
+    # Why this machine is not in the library: a filter's reason on the left-out
+    # catalogue, or "other-region" / "another-version" on a version set aside for
+    # another of the same game (see catalog.prefer_regions and collapse_clones).
     reason: str = ""
     # Its files are already at the destination, even though the source folder has none
     # of them. Filled in by sync.compare; see wanted_paths.
@@ -189,7 +191,8 @@ class CopyPlan:
     # install they are the entire catalogue, and nothing can be chosen from a list of
     # eight-letter names.
     absent_items: list = field(default_factory=list)
-    # Machines the exclude list leaves out. They count towards a category's `wanted`
+    # Machines left out by the Selection page's exclusions, or set aside for another
+    # version of the same game (their `reason` says which). They count towards `wanted`
     # and used to be kept nowhere at all, so the tree said "Board Game / Cards: 1" and
     # opening it found nothing.
     excluded_items: list = field(default_factory=list)
@@ -485,8 +488,8 @@ def build(mame_list, rom_dir, chd_dir, folder_for, allow_mature, progress=None,
                                       "label": _leaf_label(item.category),
                                       "machines": 0, "bytes": 0, "wanted": 0,
                                       "excluded": None})
-        # A category is excluded when every game that could be in it is. Alternate
-        # versions set aside by parents_only carry `excluded` too, but they say nothing
+        # A category is excluded when every game that could be in it is. Versions set
+        # aside for another of the same game carry `excluded` too, but they say nothing
         # about the category -- and clones sort after their parents, so the last word
         # used to be theirs and most categories read as excluded.
         if not info.get("set_aside"):

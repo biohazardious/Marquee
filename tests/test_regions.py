@@ -29,6 +29,18 @@ WEST = ["World", "USA", "Europe"]
     ("Kick Off (Japan)", {"Japan"}),
     ("American Soccer (Japan)", {"Japan"}),
     ("U.S. Navy (US)", {"USA"}),
+    # MAME's adjectives and the countries it names, measured in 0.289's brackets.
+    ("Tetris (German)", {"Germany"}),
+    ("Gals Panic (Spanish)", {"Spain"}),
+    ("Street Fighter II (Hispanic 920313)", {"Latin America"}),
+    ("Tetris (Korean)", {"Korea"}),
+    ("Hyper Athlete (Greece)", {"Europe"}),
+    ("Tetris (Russia)", {"Europe"}),
+    ("Rally X (New Zealand)", {"Oceania"}),
+    ("Final Fight (Export)", {"Export"}),
+    # Names, not markets.
+    ("Pac-Man 90 (bootleg on World Cup '90 hardware)", set()),
+    ("Joker Poker (Fun World)", set()),
 ])
 def test_regions_come_from_the_parenthesised_tags(description, regions):
     assert catalog.regions_of(description) == regions
@@ -123,7 +135,54 @@ class TestTheRule:
                    for text in reporter.messages)
 
 
+class TestExportAndLanguages:
+    def test_an_export_release_counts_as_world(self):
+        result = catalog.prefer_regions(family(
+            ffightj=(None, "Final Fight (Japan)"),
+            ffighte=("ffightj", "Final Fight (Export)")), WEST)
+        assert kept(result) == ["ffighte"]
+
+    def test_a_german_version_is_european(self):
+        result = catalog.prefer_regions(family(
+            tetris=(None, "Tetris (World)"),
+            tetrisg=("tetris", "Tetris (German)")), WEST)
+        assert kept(result) == ["tetris", "tetrisg"]
+
+
+class TestAdultTitles:
+    """The adult filter runs after these rules. A version they keep must be one it
+    will keep too, or the game disappears."""
+
+    def adult_family(self):
+        machines = family(bubl2000=(None, "Bubble 2000 (Korea)"),
+                          hotbubl=("bubl2000", "Hot Bubble (USA)"))
+        machines["bubl2000"]["category"] = "Puzzle / Match"
+        machines["hotbubl"]["category"] = "Puzzle / Match * Mature *"
+        return machines
+
+    def test_a_region_rule_does_not_lean_on_an_adult_version_that_will_go(self):
+        result = catalog.prefer_regions(self.adult_family(), WEST, allow_mature=False)
+        assert "bubl2000" in kept(result)
+
+    def test_nor_does_one_game_one_rom(self):
+        result = catalog.collapse_clones(self.adult_family(), preferred=WEST,
+                                         allow_mature=False)
+        # The adult one is the adult filter's to drop, later; this keeps the other.
+        assert "bubl2000" in kept(result)
+        assert not result["hotbubl"].get("set_aside")
+
+    def test_with_adult_titles_allowed_nothing_changes(self):
+        result = catalog.prefer_regions(self.adult_family(), WEST)
+        assert kept(result) == ["hotbubl"]
+
+
 class TestOneGameOneRom:
+    def test_a_bootleg_never_wins_on_region(self):
+        result = catalog.collapse_clones(family(
+            wboy=(None, "Wonder Boy (set 1, 315-5177)"),
+            wboyub=("wboy", "Wonder Boy (US bootleg)")), preferred=["USA"])
+        assert kept(result) == ["wboy"]
+
     def test_the_preferred_region_wins_over_the_parent(self):
         result = catalog.collapse_clones(family(
             puckman=(None, "Puck Man (Japan set 1)"),
@@ -160,6 +219,18 @@ class TestTheSetting:
         path = str(tmp_path / "settings.ini")
         write_settings_file(path, Config(preferred_regions=["USA", "World", "Europe"]))
         assert read_settings_file(path).preferred_regions == ["USA", "World", "Europe"]
+
+    def test_a_hand_edited_region_is_forgiven_its_case(self, tmp_path):
+        path = tmp_path / "settings.ini"
+        path.write_text("[config]\npreferred_regions = ['usa', 'WORLD']\n")
+        assert read_settings_file(str(path)).preferred_regions == ["USA", "World"]
+
+    def test_an_unknown_region_in_the_file_stops_with_the_list(self, tmp_path):
+        from marquee.errors import ConfigError
+        path = tmp_path / "settings.ini"
+        path.write_text("[config]\npreferred_regions = ['Narnia']\n")
+        with pytest.raises(ConfigError, match="Narnia"):
+            read_settings_file(str(path))
 
     def test_it_is_off_by_default(self, tmp_path):
         path = str(tmp_path / "settings.ini")

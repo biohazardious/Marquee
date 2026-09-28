@@ -11,12 +11,13 @@ from dataclasses import replace
 
 from .. import art, backends, fetch, pipeline, sync
 from .. import config as configuration
-from ..errors import LibraryUnreachable, MarqueeError
+from ..errors import MarqueeError
 from ..plan import human_bytes
 from .downloads import DownloadsMixin
 from .fetches import FetchesMixin
 from .reclaim import ReclaimMixin
 from .job import Job
+from . import pace
 from .views import built_from
 from .releases import ReleasesMixin, build_label, newest_version
 from .settings import SettingsMixin
@@ -78,6 +79,8 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
         # and when a plan that failed although it answered may be tried again.
         self._library_watch = {"answered": False, "next_at": 0.0,
                                "delay": self.REPLAN_BACKOFF}
+        # How fast Marquee's downloads have been arriving; see marquee.web.pace.
+        self.pace = pace.Pace()
         self._read_catalogue()
 
     def autoplan(self):
@@ -113,6 +116,14 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
     REPLAN_BACKOFF = 120
     REPLAN_BACKOFF_MAX = 3600
 
+    def awaiting_library(self):
+        """Whether a plan is waiting for the library to answer -- which the watcher
+        can only tell for a library on the network. The one test, for the watcher and
+        for the Wanted page that promises it."""
+        config = getattr(self.job, "config", None)
+        return (self.job.awaiting_library and config is not None
+                and backends.is_remote(config.copy_path))
+
     def replan_when_reachable(self):
         """Plan again once a library that could not be reached answers.
 
@@ -124,17 +135,18 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
         watch = self._library_watch
         if self.job.busy:
             return {"started": False, "reason": "a job is already running"}
-        if not isinstance(self.job.failure, LibraryUnreachable):
+        if not self.awaiting_library():
             watch.update(answered=False, next_at=0.0, delay=self.REPLAN_BACKOFF)
             return {"started": False, "reason": "nothing is waiting for the library"}
-        try:
-            config = self.current_config()
-        except MarqueeError:
-            return {"started": False, "reason": "the settings could not be read"}
-        if not backends.is_remote(config.copy_path):
-            return {"started": False, "reason": "the library is not on the network"}
+        # The terms the failed plan was asked on -- a release, an XML, offline --
+        # not a fresh start from the saved settings that would quietly drop them.
+        config = self.job.config
+        options = getattr(self.job, "options", None) or pipeline.SourceOptions(
+            newest_published=self.newest_published)
         if not backends.answers(config.copy_path):
-            watch["answered"] = False
+            # Off again: the next time it answers is a fresh start, not the tail of
+            # yesterday's back-off.
+            watch.update(answered=False, next_at=0.0, delay=self.REPLAN_BACKOFF)
             return {"started": False, "reason": "the library still does not answer"}
         # Coming back on is worth a plan at once; answering all along and failing
         # anyway waits its turn.
@@ -144,7 +156,8 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
         watch["answered"] = True
         watch["next_at"] = now + watch["delay"]
         watch["delay"] = min(watch["delay"] * 2, self.REPLAN_BACKOFF_MAX)
-        started = self.autoplan()
+        started = {"started": self.job.start_plan(
+            config, options, only_if=lambda: self.job.awaiting_library)}
         if started["started"]:
             # After the start, not before: a new plan clears the log it would be in.
             self.job.add_event("info", "The library answers again, so it is being "

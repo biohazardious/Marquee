@@ -3,10 +3,10 @@
 Written as a working note, not a wish list: each entry says what it was worth, what it
 cost, and what it depended on. Ordered by value per unit of work at the time.
 
-Entries 1-11 are closed. They are kept as the record of *why* each one was built the
-way it was -- and, for the one that was rejected, why it was not. The open entries
-(12 onwards) came from outside suggestions on 2026-09-24; each was checked against the
-code and, where it could be, the real set before it went in.
+Every entry is closed as of 2026-09-28 -- the set that makes 0.7.0. They are kept as
+the record of *why* each one was built the way it was, and, for the ones rejected, why
+not. Entries 12 onwards came from outside suggestions (2026-09-24) and from MAME Smart
+ROM Sorter (2026-09-28); each was checked against the code and the real set first.
 
 Measured against the live set (MAME 0.289, 11,990 machines, 332 GB).
 
@@ -174,7 +174,7 @@ never crosses a folder, so `*.zip` is exactly the top-level zips. A path the sel
 itself wants stays Marquee's whatever the list says. The Transfer page applies it to the
 plan in hand; nothing has to be listed again.
 
-## 12. Space nobody wants any more — **open**
+## 12. Space nobody wants any more — **done, 2026-09-28**
 
 Reclaim frees a Marquee torrent once every file it holds is in the library. It has no
 answer for a file that was fetched and then *stopped being wanted* -- a genre
@@ -196,6 +196,13 @@ To measure first: whether a torrent from an older release, left behind by an upg
 lands here or somewhere else.
 
 **Cost:** small to medium. One more set in `reclaim_payload`, one more state on the page.
+
+*Built.* A file on disk is in the library, wanted (some action of the plan reads it),
+or used by no plan. The last blocks nothing any more: the torrent is priced with those
+files named, and it goes only through its own two-step button, one torrent at a time,
+never with "remove everything ready". Ratio and seeding time sit on every row. The
+question left to measure answers itself: an older release's torrent, after an upgrade,
+is read by no plan -- its files show as unused and it can be removed the same way.
 
 ## 13. A preferred region — **done, 2026-09-28**
 
@@ -242,14 +249,19 @@ A country's release counts as its continent's -- "(UK)", "(Germany)" are Europea
 stay with Europe preferred; Korea, Taiwan, Hong Kong and China count as Asia.
 
 On 0.289 with World, USA, Europe and the user's genre and category filters, the
-exclude list emptied: **1,509 versions set aside, no game lost**; of the 1,176 Japan
-releases among them, 1,145 (97%) were on the user's list, and the rule covers 1,171 of
-its 1,824 names on its own. With the list kept, turning it on takes 337 more out of
-the library, nearly all Asia, Korea, Hong Kong, Taiwan and Brazil versions the user
-had kept -- add Asia to keep those. With one game one ROM, 134 families keep their US
-version instead of the parent.
+exclude list emptied: **1,582 versions set aside, no game lost**; of the 1,173 Japan
+releases among them, 1,142 (97%) were on the user's list, and the rule covers 1,179 of
+its 1,824 names on its own. With the list kept, turning it on takes 401 more out of the
+library, nearly all Korea, Asia, Hong Kong, Taiwan, Latin America and Brazil versions
+the user had kept -- add Asia to keep those. With one game one ROM, 215 families keep a
+different version than the parent, none of them a bootleg.
 
-## 14. How long until it is on the console — **open, small**
+The QA pass the same day (buglog #181-#188) widened what counts as a region -- MAME
+writes "(German)", "(Spanish)", "(Hispanic)", "(Export)" as often as country names,
+and "World Cup" is not a market -- and made a proper release outrank a bootleg before
+region does.
+
+## 14. How long until it is on the console — **done, 2026-09-28**
 
 The Activity page already shows each torrent's speed and ETA from the client. What
 nothing says is how long a fetch *will* take before it is started: "what it would
@@ -259,7 +271,13 @@ downloaded there is no honest rate, and the line is left out rather than guessed
 
 **Cost:** small. Record the last observed rate; one sentence on the confirmation.
 
-## 15. A second download client — **open, only when someone asks for it**
+*Built* (`web/pace.py`). While Marquee's torrents are downloading, every queue poll
+feeds their combined speed into a running average, kept in the cache folder so a
+restart does not forget it. Both prices -- Wanted's and the Library's Download --
+add "about 5 days at 1.1 MB/s, the pace Marquee's downloads ran at (last seen 2 days
+ago)". Nothing seen yet, no sentence.
+
+## 15. A second download client — **interface done, 2026-09-28; clients when asked**
 
 `marquee/download/__init__.py` has a `DownloadClient` base, but `QBittorrent` does not
 inherit from it and the pipeline now depends on far more than it lists: `include()`,
@@ -276,7 +294,17 @@ fetch, so nothing somebody else is seeding is ever deselected.
 **Cost:** small for the interface, medium per client. Unraid users are the likely
 askers; until one does, only the interface is worth the time.
 
-## 16. What the cabinet can play — **open**
+*Built: the interface.* `DownloadClient` now lists the sixteen methods Marquee
+really calls, with the shapes it reads back (`status` rows, `piece_size`), and the
+rule about only ever raising priorities. `QBittorrent` inherits it. The unused
+`select_only`, which lowers every other file to zero, is not part of it.
+`tests/test_download_client.py` scans the call sites and fails when one uses a method
+the interface does not declare -- checked by deleting `narrow` from it, which the test
+caught. Transmission or Deluge is a class against that list, left until somebody asks:
+there is no instance here to prove one against, and an unproven client is a client
+that loses somebody's seed.
+
+## 16. What the cabinet can play — **done, 2026-09-28**
 
 A game that needs a light gun, a trackball or a spinner is a file on the console that
 nobody can play with a pad. MAME's XML names every machine's controls, buttons,
@@ -294,6 +322,16 @@ stick. Named sets of these choices ("Pad", "Light gun cabinet", "Driving") are t
 sorter's presets and can come later.
 
 **Cost:** medium. The rule is small; the Selection UI and its tests are most of it.
+
+*Built* -- in Settings, "On the console", since it describes the hardware rather than
+a taste: seven control groups as toggles (joystick, twin sticks, wheel & pedals,
+spinner, trackball, light gun, mahjong & casino panel), buttons per player and screen
+orientation. Every MAME control type belongs to one group; a game needs all of its
+groups switched on. Left out says which rule took it. The "Gamepad" and "Arcade stick"
+presets keep the casino panel on: on the live selection, leaving it off took 2,069
+slot, gambling and mahjong machines, which is the genre choice's decision to make, not
+the cabinet's. What a gamepad really cannot play there: about 420 spinner, 270
+trackball and 300 light gun games.
 
 ## 17. A rating on the console — **done, 2026-09-28**
 

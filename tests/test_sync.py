@@ -779,6 +779,18 @@ class TestALibraryThatCannotBeReached:
         with pytest.raises(MarqueeError, match="could not be read"):
             pipeline.compare_destination(plan, config)
 
+    def test_a_malformed_address_is_a_setting_to_fix_not_a_console_to_wait_for(
+            self, plan, config, monkeypatch):
+        from marquee.errors import ConfigError, LibraryUnreachable
+
+        def malformed(*_args, **_kwargs):
+            raise ConfigError("smb:// needs a share name")
+
+        monkeypatch.setattr(pipeline.backends, "for_destination", malformed)
+        with pytest.raises(ConfigError) as raised:
+            pipeline.compare_destination(plan, config)
+        assert not isinstance(raised.value, LibraryUnreachable)
+
     def test_a_library_not_made_yet_is_still_empty(self, plan, config, romset):
         import shutil
         shutil.rmtree(romset["out_dir"], ignore_errors=True)

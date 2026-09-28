@@ -38,6 +38,10 @@ class QueueReporter(Reporter):
         self.job.set_progress(stage, done, total, detail)
 
 
+
+class _CalledOff(Exception):
+    """A conditional start whose condition no longer held."""
+
 class Job:
     """States: idle -> planning -> planned -> copying -> done, or error at any point."""
 
@@ -105,13 +109,30 @@ class Job:
                 self.state = finished_state
         except MarqueeError as error:
             with self._lock:
-                self.state, self.error, self.failure = "error", str(error), error
+                self.state, self.error = "error", str(error)
+                self._keep_failure(error, running_state)
             self.add_event("warn", str(error))
         except Exception as error:  # noqa: BLE001 - surfaced to the page, not swallowed
+            detail = traceback.format_exc(limit=3)
             with self._lock:
                 self.state, self.error = "error", f"{type(error).__name__}: {error}"
-                self.failure = error
-            self.add_event("warn", traceback.format_exc(limit=3))
+                self._keep_failure(error, running_state)
+            self.add_event("warn", detail)
+
+    def _keep_failure(self, error, running_state):
+        """The exception, for telling one kind of failure from another -- without its
+        traceback. Kept whole, its frames held the failed plan's entire catalogue in
+        memory for as long as the console stayed off."""
+        error.__traceback__ = None
+        error.__cause__ = error.__context__ = None
+        self.failure, self.failed_as = error, running_state
+
+    @property
+    def awaiting_library(self):
+        """A plan failed because the library could not be read, and nothing since."""
+        from ..errors import LibraryUnreachable
+        return (isinstance(self.failure, LibraryUnreachable)
+                and getattr(self, "failed_as", None) == "planning")
 
     def _start(self, work, running_state, finished_state, prepare=None):
         """Start `work` on a thread -- or refuse, if one is already running.
@@ -136,8 +157,13 @@ class Job:
                 daemon=True)
             self._thread.start()
 
-    def start_plan(self, config, options):
+    def start_plan(self, config, options, only_if=None):
+        """Start a plan. `only_if`, checked under the lock with the busy check, can
+        call it off -- for a plan nobody asked for, which must not replace one the
+        user started a moment earlier. Returns whether it started."""
         def prepare():
+            if only_if is not None and not only_if():
+                raise _CalledOff()
             self._reset_locked()
             self.config = config
             # Kept for a plan taken again on the same terms -- an ignore that has to
@@ -152,7 +178,11 @@ class Job:
             with self._lock:
                 self.plan, self.resolution = plan, resolution
 
-        self._start(work, "planning", "planned", prepare=prepare)
+        try:
+            self._start(work, "planning", "planned", prepare=prepare)
+        except _CalledOff:
+            return False
+        return True
 
     def _restore_check(self, plan, config, resolution, reporter):
         """Hand the last check's verdicts to a plan built since, where they still hold."""

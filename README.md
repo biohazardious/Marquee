@@ -386,6 +386,20 @@ about what you have, not only a place to put things.
   On MAME 0.289 that is 7,538 fewer machines and **80 GB less** — Dragon's Lair alone
   ships four revisions at 11.5 GB each. A game whose parent did not survive the
   filters keeps one version, so nothing disappears.
+- **Preferred regions**: pick World, USA, Europe (or any order you like) and a version
+  from anywhere else is left out when the game has one from those; a game released
+  only in Japan stays. MAME's own tags decide it — "(US, set 1)", "(German)",
+  "(Export)" — and a country counts as its continent. On 0.289 that sets aside 1,582
+  versions and loses no game; 97% of the Japanese ones it finds were already on one
+  user's hand-typed exclude list. With one game, one ROM, the first region that has a
+  proper release is the version kept — never a bootleg over the real thing.
+- **What the cabinet can play**: switch on the controls it has — joystick, twin
+  sticks, wheel and pedals, spinner, trackball, light gun, mahjong and casino panel —
+  the buttons per player and the screen's orientation. A game needing anything else
+  goes to Left out, with the reason. "Gamepad" and "Arcade stick" presets included.
+- **A rating on the console**: AntoPISA's `bestgames.ini` score goes into
+  `gamelist.xml` as stars, only where the game has none — a rating you or a scraper
+  gave is kept. The Library sorts by it too.
 - **The console's own MAME**: Batocera ships its own, often a few releases behind the
   set, and older full sets are not published. Name it in Settings and every game is
   held to that release's XML: machines it does not have go under
@@ -411,7 +425,14 @@ about what you have, not only a place to put things.
 - Hardlink the categorised library out of the torrent folder when they share a
   filesystem, so the library costs no extra space and seeding carries on
 - Rewrite the download client's view of a path into yours, for when it runs in another
-  container or on another host
+  container or on another host — qBittorrent's side picked from the folders it already
+  uses, yours with the folder browser
+- Say how long a fetch will take, at the pace Marquee's own downloads have run
+- Give the torrent folder's space back once the library has the files (Activity →
+  Reclaim), with each torrent's ratio and seeding time in view; files that no plan
+  uses any more are named, and go only with a second, separate confirmation
+- A console that is off is not an empty library: the plan stops and says so, and
+  Marquee knocks on the share once a minute and plans by itself when it answers
 
 ### A file that is there is not a file that is finished
 

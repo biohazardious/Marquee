@@ -161,7 +161,7 @@ class TestOneGameOneRom:
 
     def test_a_dropped_version_says_why(self):
         result = catalog.collapse_clones(self.family(dlair=None, dlaire="dlair"))
-        assert result["dlaire"]["clone_of_kept"] is True
+        assert result["dlaire"]["set_aside"] == "another-version"
 
     def test_a_family_whose_parent_did_not_survive_keeps_one_clone(self):
         # The parent may be a prototype, or have no ROMs of its own. Dropping the

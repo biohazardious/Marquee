@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 
 from . import (backends, catalog, console, fetch, gamelist, ignore, manifest,
                plan as planning, sources, sync)
-from .errors import (LibraryUnreachable, MarqueeError, SourceNotFoundError,
+from .errors import (ConfigError, LibraryUnreachable, MarqueeError, SourceNotFoundError,
                      VersionMismatchError)
 from .reporting import Reporter
 
@@ -275,12 +275,19 @@ def resolve_ratings(config, options, version, reporter):
         found = sources.find_support_file("bestgames.ini", options.hints(config))
     except sources.WrongVersionOnDisk:
         found = None
-    if not found and not options.offline and version:
-        try:
-            found = fetch.fetch_support_file("bestgames.ini", version, reporter=reporter)
-        except MarqueeError as error:
-            reporter.info(f"No game ratings this time ({error}).")
-            return {}
+    if not found and version:
+        cached = fetch.cached_support_file("bestgames.ini", version)
+        # Offline, the copy fetched on an earlier run is still a copy.
+        if options.offline:
+            found = cached if os.path.isfile(cached) else None
+        else:
+            try:
+                found = fetch.fetch_support_file("bestgames.ini", version, reporter=reporter)
+            except Exception as error:  # noqa: BLE001 - anything at all: see above
+                # Not only MarqueeError: a GitHub answer that is not JSON, or a cache
+                # that cannot be written, failed the whole plan over a nicety.
+                reporter.info(f"No game ratings this time ({error}).")
+                return {}
     if not found:
         return {}
     ratings = sources.read_ratings(found)
@@ -356,14 +363,18 @@ def build_plan(config, options=None, reporter=None):
     reporter.stage("Sorting the machines into genres and categories...")
     resolution.genres = sorted(sources.derive_genres(catlist))
     mame_list = catalog.categorize(mame_list, catlist, config, reporter)
-    mame_list = catalog.prefer_regions(mame_list, config.preferred_regions, reporter)
+    mame_list = catalog.prefer_regions(mame_list, config.preferred_regions, reporter,
+                                       allow_mature=config.allow_mature)
     if config.parents_only:
         mame_list = catalog.collapse_clones(mame_list, reporter,
-                                            preferred=config.preferred_regions)
+                                            preferred=config.preferred_regions,
+                                            allow_mature=config.allow_mature)
     ratings = resolve_ratings(config, options, resolution.xml_version, reporter)
-    for name, info in mame_list.items():
-        if name in ratings:
-            info["rating"] = ratings[name]
+    # The left-out ones too: the Library lists them, and sorts them by rating.
+    for listing in (mame_list, rejects):
+        for name, info in listing.items():
+            if name in ratings:
+                info["rating"] = ratings[name]
 
     rom_dir = sources.locate_set(config.rom_dir, "roms", version=resolution.xml_version)
     chd_dir = sources.locate_set(config.chd_dir, "chds", version=resolution.xml_version)
@@ -557,6 +568,9 @@ def compare_destination(built, config, reporter=None):
         # open anyway; the pages read it from memory after this.
         manifest.load(config.copy_path, backend)
         space = _disk_space(backend) if backends.is_remote(config.copy_path) else None
+    except ConfigError:
+        # A malformed address is the user's to correct, not a console to wait for.
+        raise
     except Exception as error:  # noqa: BLE001 - whatever the protocol raised
         # Unreachable is not empty. Taken as empty, a console that was switched off
         # turned every game in the library into one to download and copy again. A
@@ -569,7 +583,10 @@ def compare_destination(built, config, reporter=None):
         ) from error
     finally:
         if backend is not None:
-            backend.close()
+            try:
+                backend.close()
+            except Exception:  # noqa: BLE001 - never hide what went wrong above
+                pass
 
     # What the user has said is not Marquee's is not in the diff at all: never an
     # orphan to delete, never a file to move from, never counted.

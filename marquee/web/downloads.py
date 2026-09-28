@@ -6,7 +6,7 @@ import time
 
 from .. import acquire, acquisition, atomic, download, indexers, sources
 from . import fetches
-from ..errors import LibraryUnreachable, MarqueeError
+from ..errors import MarqueeError
 from ..plan import human_bytes
 from .views import filtered, library_sizes, missing_rows
 from .releases import _version_key
@@ -403,7 +403,7 @@ class DownloadsMixin:
             # No plan is not "nothing missing": it may be that the library could not be
             # reached, and the page must not say every game is on disk.
             return {"planned": False, "busy": self.job.busy, "reason": self.job.error,
-                    "waiting": isinstance(self.job.failure, LibraryUnreachable),
+                    "waiting": self.awaiting_library(),
                     "total": 0, "bytes": 0, "genres": [], "rows": []}
         # The catalogue, if it has been read, is the better answer: it prices every
         # machine in the release rather than only the ones a torrent in the client
@@ -454,6 +454,7 @@ class DownloadsMixin:
         return {"release": part["release"], "infohash": part["infohash"],
                 "files": part["files"], "bytes": part["bytes"],
                 "bytes_human": part["bytes_human"],
+                "estimate": self.pace.estimate(part["bytes"]),
                 "missing_from_set": part["missing_from_set"],
                 "already_in_client": not part["added_now"],
                 "shared": bool(part.get("shared")),
@@ -587,6 +588,7 @@ class DownloadsMixin:
         return {"dry_run": dry_run, "chosen": len(chosen), "parts": parts,
                 "machines": len(rom_names), "disks": len(disks),
                 "bytes": total, "bytes_human": human_bytes(total),
+                "estimate": self.pace.estimate(total),
                 "set_bytes_human": human_bytes(sum(part["set_bytes"] for part in usable))}
 
     def _one_part(self, release, client, dry_run, select, owners=None):
@@ -687,6 +689,8 @@ class DownloadsMixin:
                         entry["error_message"] = reasons.get(entry["name"])
             left = sum(max(e["size"] - e["downloaded"], 0) for e in mine)
             speed = sum(e["speed"] for e in mine)
+            if any(e["phase"] == "downloading" for e in mine):
+                self.pace.observe(speed)
             payload = {
                 "configured": True,
                 "torrents": mine,

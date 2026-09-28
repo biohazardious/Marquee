@@ -35,10 +35,10 @@ export function render(data) {
 
 /* Kept across redraws: the page is rebuilt on every poll, and a price someone is
    reading -- or a Remove armed for a second click -- must not vanish under them. */
-const R = { price: null, busy: false, error: '', done: '', armed: false };
+const R = { price: null, busy: false, error: '', done: '', armed: false, armedUnwanted: '' };
 
 async function askPrice() {
-  R.busy = true; R.error = ''; R.done = ''; R.armed = false;
+  R.busy = true; R.error = ''; R.done = ''; R.armed = false; R.armedUnwanted = '';
   renderReclaim();
   try { R.price = await api('/api/reclaim'); } catch (error) { R.error = error.message; }
   R.busy = false;
@@ -60,6 +60,34 @@ async function removeReady() {
   }
   R.busy = false; R.armed = false;
   renderReclaim();
+}
+
+/* One torrent, with the files no plan uses: those are not in the library, so this is
+   the one removal that deletes data with no copy a plan knows about. Asked for one
+   torrent at a time and twice, never folded into "remove everything ready". */
+async function removeWithUnwanted(row) {
+  if (R.armedUnwanted !== row.hash) { R.armedUnwanted = row.hash; renderReclaim(); return; }
+  R.busy = true;
+  renderReclaim();
+  try {
+    const done = await post('/api/reclaim', { hashes: [row.hash], with_unwanted: [row.hash] });
+    R.done = `Removed ${row.name} and freed ${done.freed_human}. `
+      + 'Build the plan again so it stops expecting its files in the torrent folder.';
+    R.price = null;
+  } catch (error) {
+    R.error = error.message;
+  }
+  R.busy = false; R.armedUnwanted = '';
+  renderReclaim();
+}
+
+/* "ratio 1.25 · seeded 3 days": what the torrent has given back, beside the button
+   that stops it giving any more. */
+function seeding(row) {
+  const parts = [];
+  if (row.ratio !== null && row.ratio !== undefined) parts.push(`ratio ${Number(row.ratio).toFixed(2)}`);
+  if (row.seeding_time) parts.push(`seeded ${duration(row.seeding_time)}`);
+  return parts.join(' · ');
 }
 
 function renderReclaim() {
@@ -91,11 +119,22 @@ function renderReclaim() {
       el('td', {}, el('b', { text: row.name }),
         row.blocked ? el('div', { class: 'hint', text: row.blocked }) : null,
         row.linked ? el('div', { class: 'hint', text:
-          `${plural(row.linked, 'file is a hardlink', 'files are hardlinks')} of the library’s copy: removing frees nothing for ${row.linked === 1 ? 'it' : 'them'}.` }) : null),
+          `${plural(row.linked, 'file is a hardlink', 'files are hardlinks')} of the library’s copy: removing frees nothing for ${row.linked === 1 ? 'it' : 'them'}.` }) : null,
+        row.unwanted ? el('div', { class: 'hint', text:
+          `No plan uses: ${row.unwanted_examples.join(', ')}${row.unwanted > row.unwanted_examples.length ? ` and ${count(row.unwanted - row.unwanted_examples.length)} more` : ''}.` }) : null,
+        seeding(row) ? el('div', { class: 'hint', text: seeding(row) }) : null,
+        row.reclaimable_with_unwanted ? el('button', {
+          class: 'btn sm danger', style: 'margin-top:8px', disabled: R.busy,
+          text: R.armedUnwanted === row.hash
+            ? `Delete ${plural(row.unwanted, 'file', 'files')} no plan uses (${row.unwanted_human}) and remove the torrent — sure?`
+            : `Remove, with the ${plural(row.unwanted, 'file', 'files')} no plan uses`,
+          onclick: () => removeWithUnwanted(row) }) : null),
       el('td', { class: 'num nowrap', text: plural(row.files, 'file', 'files') }),
       el('td', { class: 'num nowrap' },
         row.reclaimable ? el('span', { class: 'badge new', text: `frees ${row.freed_human}` })
-          : el('span', { class: 'badge keep', text: 'not yet' })))))));
+          : row.reclaimable_with_unwanted
+            ? el('span', { class: 'badge update', text: `frees ${row.freed_human}` })
+            : el('span', { class: 'badge keep', text: 'not yet' })))))));
   const ready = rows.filter((row) => row.reclaimable);
   body.append(el('p', { class: 'hint', text: R.price.note }));
   if (ready.length) {

@@ -87,6 +87,14 @@ class TestTheGamelist:
         assert [child.text for child in games[0].findall("rating")] == ["0.4"]
         assert games[0].findtext("favorite") == "true"
 
+    def test_a_scrapers_zero_is_no_rating(self):
+        # "0" is what a scraper writes for a game it found no score for.
+        existing = ET.fromstring(
+            "<gameList><game><path>./Platform/Run Gun/mslug.zip</path>"
+            "<rating>0</rating></game></gameList>")
+        merged = gamelist.merge(existing, gamelist.document([machine(rating=100)]))
+        assert [child.text for child in merged.find("game").findall("rating")] == ["1.0"]
+
     def test_one_is_filled_in_where_there_was_none(self):
         existing = ET.fromstring(
             "<gameList><game><path>./Platform/Run Gun/mslug.zip</path>"
@@ -138,6 +146,33 @@ class TestAPlan:
         built, _resolution = pipeline.build_plan(config, reporter=reporter)
         assert built.wanted and not any(item.rating for item in built.wanted)
         assert not reporter.warnings
+
+
+class TestRatingsNeverFailAPlan:
+    def test_even_an_unexpected_error_fetching_them(self, config, romset, xml_path,
+                                                    catlist_path, monkeypatch):
+        config.mame_xml, config.catlist_ini = xml_path, catlist_path
+
+        def garbled(*_args, **_kwargs):
+            raise ValueError("Expecting value: line 1 column 1 (char 0)")
+
+        monkeypatch.setattr(pipeline.fetch, "fetch_support_file", garbled)
+        built, _resolution = pipeline.build_plan(config)
+        assert built.wanted
+
+    def test_offline_uses_the_copy_fetched_before(self, config, romset, xml_path,
+                                                  catlist_path, bestgames, monkeypatch):
+        import os
+        import shutil
+        config.mame_xml, config.catlist_ini = xml_path, catlist_path
+        from marquee import sources as msources
+        version = msources.read_xml_build(xml_path)
+        cached = pipeline.fetch.cached_support_file("bestgames.ini", version)
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        shutil.copy(bestgames, cached)
+        built, _resolution = pipeline.build_plan(
+            config, pipeline.SourceOptions(offline=True))
+        assert {item.name: item.rating for item in built.wanted}["goodgame"] == 80
 
 
 class TestTheLibrary:

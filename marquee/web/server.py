@@ -492,12 +492,19 @@ def _watch_library(app, every=None):
     every = every or app.REACHABLE_EVERY
 
     def loop():
+        last = None
         while True:
             time.sleep(every)
             try:
                 app.replan_when_reachable()
+                last = None
             except Exception:  # noqa: BLE001 - a watcher that dies watches nothing
-                pass
+                # Said once, not every minute: a watcher that fails quietly for ever
+                # is indistinguishable from a console that is simply off.
+                detail = traceback.format_exc(limit=3)
+                if detail != last:
+                    print(f"The library watch failed:\n{detail}", flush=True)
+                last = detail
 
     threading.Thread(target=loop, name="library-watch", daemon=True).start()
 
@@ -549,6 +556,7 @@ def serve(settings_path, host="127.0.0.1", port=8777, open_browser=False):
     except KeyboardInterrupt:
         print("\nStopping.")
     finally:
+        app.pace.save(force=True)
         if app.job.busy and not shutdown(app):
             print("The transfer had not reached the end of its file; the next one "
                   "carries on from there.")

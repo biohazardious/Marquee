@@ -43,7 +43,8 @@ class TestReadWrite:
             "allow_mature": False, "mature_rom_folder": "ZZ-Adult",
             "blacklist_genres": ["Casino"],
             "blacklist_categories": ["Maze / Misc."],
-            "blacklist_roms": ["pong"], "preferred_regions": []}
+            "blacklist_roms": ["pong"], "parents_only": False, "preferred_regions": [],
+            "cabinet_controls": [], "max_buttons": 0, "cabinet_screen": "any"}
 
     def test_history_records_the_upgrade(self, tmp_path):
         config = Config(copy_path=str(tmp_path))
