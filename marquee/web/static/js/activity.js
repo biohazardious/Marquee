@@ -53,7 +53,7 @@ async function removeReady() {
   try {
     const done = await post('/api/reclaim', { hashes: ready.map((row) => row.hash) });
     R.done = `Removed ${plural(done.removed, 'torrent', 'torrents')} and freed ${done.freed_human}. `
-      + 'Build the plan again so it stops expecting their files in the torrent folder.';
+      + 'Work out again on the update preview so it stops expecting their files in the torrent folder.';
     R.price = null;
   } catch (error) {
     R.error = error.message;
@@ -72,7 +72,7 @@ async function removeWithUnwanted(row) {
   try {
     const done = await post('/api/reclaim', { hashes: [row.hash], with_unwanted: [row.hash] });
     R.done = `Removed ${row.name} and freed ${done.freed_human}. `
-      + 'Build the plan again so it stops expecting its files in the torrent folder.';
+      + 'Work out again on the update preview so it stops expecting its files in the torrent folder.';
     R.price = null;
   } catch (error) {
     R.error = error.message;
@@ -152,11 +152,11 @@ function renderReclaim() {
    "planned…" with an ellipsis read as if something were still happening. */
 const STATES = {
   idle: ['Nothing running', 'plan'],
-  planning: ['Building the plan', 'plan'],
-  planned: ['Plan ready', 'plan'],
+  planning: ['Working out what is needed', 'plan'],
+  planned: ['Worked out', 'plan'],
   checking: ['Checking the library', 'check'],
-  copying: ['Transferring', 'transfer'],
-  done: ['Transfer finished', 'transfer'],
+  copying: ['Updating the console', 'transfer'],
+  done: ['Update finished', 'transfer'],
   error: ['Stopped on an error', 'plan'],
 };
 
@@ -172,7 +172,7 @@ function jobPanel(data) {
   // The three things a job can be, as a strip: which one this is, and what it is
   // doing inside it.
   body.append(el('div', { class: 'steps' },
-    ...[['plan', 'Plan'], ['check', 'Check'], ['transfer', 'Transfer']].map(([key, name]) =>
+    ...[['plan', 'Work out'], ['check', 'Check'], ['transfer', 'Update']].map(([key, name]) =>
       el('span', { class: `step ${key === step ? (running ? 'live' : 'on') : ''}`, text: name }))));
 
   if (running && progress) {
@@ -190,7 +190,7 @@ function jobPanel(data) {
       text: `${plural(data.plan.wanted, 'game', 'games')} selected: `
         + `${count(data.plan.library_machines ?? 0)} in the library, `
         + `${count(data.plan.machines)} in the torrent folder. `
-        + 'The Transfer page says what a run would do.' }));
+        + 'Update console shows what an update would do.' }));
   }
 
   if (summary) {
@@ -201,7 +201,7 @@ function jobPanel(data) {
       stat('Deleted', count(summary.deleted)),
       stat('Left alone', count(summary.skipped)),
       summary.failed ? stat('Failed', count(summary.failed)) : null,
-      stat('Transferred', summary.bytes_human, `${summary.rate_human} · ${duration(summary.seconds)}`)));
+      stat('Copied', summary.bytes_human, `${summary.rate_human} · ${duration(summary.seconds)}`)));
     if (summary.cancelled) body.append(el('div', { class: 'banner warn', text: 'Stopped before the end. Whatever arrived is kept; the next run continues from there.' }));
   }
   if (data.error) body.append(el('div', { class: 'banner bad', text: data.error }));
@@ -316,7 +316,7 @@ function jobCard(job) {
   if (job.error) card.append(el('div', { class: 'banner bad', text: job.error }));
   if (job.state === 'complete' && job.completed_at) {
     card.append(el('div', { class: 'hint', text:
-      'Everything asked for is here. Build the plan to take it in, then transfer it to the library.' }));
+      'Everything asked for is here. Update console takes it in and shows what goes to the console.' }));
   }
   if ((job.arriving || []).length) {
     const more = (job.arriving_count || job.arriving.length) - job.arriving.length;

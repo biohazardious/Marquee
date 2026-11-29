@@ -269,3 +269,23 @@ export function pressable(node, activate) {
 export function subtitle(machine) {
   return [machine.year, machine.manufacturer].filter(Boolean).join(' · ');
 }
+
+/* Redraw a box without losing the keyboard's place: the control that had focus is
+   found again by its data-focus key, or the box's first control takes it. Without
+   this every tick, move or remove sent focus back to the top of the page. */
+export function keepFocus(box, draw) {
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  draw();
+  if (had === null || had === undefined) return;
+  const again = box.querySelector(`[data-focus="${CSS.escape(had)}"]`)
+    || box.querySelector('button:not([disabled])');
+  again?.focus();
+}
+
+/* The long explanation behind a "?": one line on screen, the paragraph when asked
+   for. A <details> needs no script and reads out as a button that expands. */
+export function more(text, label = 'More about this') {
+  return el('details', { class: 'more' },
+    el('summary', { 'aria-label': label, title: label }, '?'),
+    el('div', { class: 'hint', text }));
+}

@@ -581,7 +581,7 @@ function draw(host) {
   if (!S.genres.length) {
     host.append(el('div', { class: 'empty' },
       el('div', { class: 'big' }, icon('selection')),
-      el('div', { text: 'Build a plan first and the genres will appear here.' })));
+      el('div', { text: 'Press Update console once and the genres appear here.' })));
   }
 }
 
@@ -611,7 +611,7 @@ export function estimate() {
 }
 
 /* What unticking has taken out of the library itself: games that are on the console
-   now and would be deleted -- only if asked, on the Transfer page -- once the plan is
+   now and would be deleted -- only if asked, in the update preview -- once the plan is
    rebuilt. Known once the catalogue has been read; until then nothing is claimed. */
 function leaving() {
   let removed = 0, removedBytes = 0;

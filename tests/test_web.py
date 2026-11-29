@@ -1052,7 +1052,7 @@ class TestOneJobAtATime:
         with pytest.raises(urllib.error.HTTPError) as error:
             post(base, "/api/copy", {})
         assert error.value.code == 400
-        assert "plan" in json.loads(error.value.read())["error"].lower()
+        assert "update console" in json.loads(error.value.read())["error"].lower()
 
 
 class TestBadQueryParameters:
@@ -2405,7 +2405,7 @@ class TestAPlanTheSettingsHaveMovedOn:
         with pytest.raises(urllib.error.HTTPError) as error:
             post(base, "/api/copy", {})
         assert error.value.code == 400
-        assert b"Build the plan again" in error.value.read()
+        assert b"Press Update console again" in error.value.read()
         assert app.job.state == "planned"
 
     def test_parents_only_counts_as_moving_on(self, planned):

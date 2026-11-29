@@ -212,7 +212,7 @@ export function render() {
     const empty = el('div', { class: 'empty' },
       el('div', { class: 'big' }, icon(unchecked ? 'search' : 'library')),
       el('div', { text: unchecked
-        ? 'The library has not been checked yet, so no game has a check result. Check it from the System page.'
+        ? 'The library has not been checked yet, so no game has a check result. Check it from Activity › About.'
         : outGenre
           ? `${V.genre} is left out of the library, so none of its games are here.`
           : active.length > 1
@@ -398,7 +398,7 @@ export function toolbar() {
     onchange: (event) => { V.status = event.target.value; V.offset = 0; load(); },
   },
     el('option', { value: '', text: 'Any' }),
-    // The same words the Transfer page uses. Two pages describing one run in two
+    // The same words the update preview uses. Two pages describing one run in two
     // vocabularies -- `keep` here, "Leave alone" there -- is a puzzle nobody asked for.
     // "Not downloaded" is the Have filter's job; offering it twice under two names
     // made the two look like they disagreed.
@@ -1023,8 +1023,7 @@ async function downloadDrawer() {
         el('div', { class: 'banner good', text:
           `Queued — ${done.bytes_human} across ${(done.parts || []).length} torrent(s).` }),
         el('div', { class: 'hint', text:
-          'Watch it on the Activity page. When it has finished, build a plan and '
-          + 'transfer it into the library.' }),
+          'Watch it on the Activity page. When it has finished, press Update console.' }),
         whereItLands(done.parts || []));
     } catch (error) {
       go.disabled = false;

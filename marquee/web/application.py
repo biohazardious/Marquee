@@ -177,7 +177,7 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
             raise MarqueeError("Artwork is already downloading.")
         plan = self.job.plan
         if plan is None:
-            raise MarqueeError("Build a plan first, so there is a library to illustrate.")
+            raise MarqueeError("Press Update console first, so there is a library to illustrate.")
 
         kind = (body or {}).get("kind") or art.DEFAULT_KIND
         if kind not in art.KINDS:
@@ -274,7 +274,7 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
 
     def copy(self, body):
         if self.job.plan is None:
-            raise MarqueeError("Build a plan first, so there is something to copy.")
+            raise MarqueeError("Press Update console first, so there is something to copy.")
         planned = self.job.config
         if planned is not None and not self.job.busy:
             current = self.current_config()
@@ -283,8 +283,8 @@ class Application(SettingsMixin, DownloadsMixin, FetchesMixin, ReclaimMixin, Rel
             # only -- make it the wrong plan, and nothing on the server said so.
             if self._saved_since(self.job.planned_at) \
                     and built_from(current) != built_from(planned):
-                raise MarqueeError("The settings were saved after this plan was built. "
-                                   "Build the plan again before transferring.")
+                raise MarqueeError("The settings were saved after this was worked out. "
+                                   "Press Update console again to see what they change.")
             # These only decide how files are written, and the saved ones are what
             # the page shows: hardlink ticked and saved used to copy in full anyway.
             # replace(), not with_overrides(): None is a value here -- a hardlink

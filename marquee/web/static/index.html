@@ -38,8 +38,7 @@
       <h1 id="pageTitle">Overview</h1>
       <span class="spacer"></span>
       <span class="planpill" id="planStats"></span>
-      <button class="btn sm" id="planBtn">Build plan</button>
-      <button class="btn primary sm" id="copyBtn" disabled>Transfer</button>
+      <button class="btn primary sm" id="copyBtn">Update console</button>
       <button class="btn danger sm hidden" id="cancelBtn">Stop</button>
     </header>
     <!-- What is happening right now, on every page: the job on the left, the
@@ -87,7 +86,13 @@
 
       <!-- ---------------- selection ---------------- -->
       <section id="page-selection" class="hidden">
-        <div class="panel">
+        <nav class="tabs" aria-label="Selection">
+          <a href="#selection" data-tab="selection">Included</a>
+          <a href="#leftout" data-tab="leftout">Left out</a>
+        </nav>
+        <div class="selection-layout">
+        <div id="rulesBody" class="rules-col"></div>
+        <div class="panel tree-col">
           <h2>
             What goes in the library
             <span class="sub" id="selectionSummary"></span>
@@ -112,9 +117,10 @@
             <div class="tree" id="tree"></div>
           </div>
         </div>
+        </div>
         <p class="hint">
           What all this adds up to — which games arrive, which are replaced, which
-          files would be deleted — is on the Transfer page, before anything runs.
+          files would be deleted — is shown by Update console, before anything runs.
         </p>
       </section>
 
@@ -125,6 +131,10 @@
 
       <!-- ---------------- left out ---------------- -->
       <section id="page-leftout" class="hidden">
+        <nav class="tabs" aria-label="Selection">
+          <a href="#selection" data-tab="selection">Included</a>
+          <a href="#leftout" data-tab="leftout">Left out</a>
+        </nav>
         <div id="leftOutBody"></div>
       </section>
 
@@ -136,6 +146,7 @@
       <!-- ---------------- activity ---------------- -->
       <section id="page-activity" class="hidden">
         <div id="activityBody"></div>
+        <div id="aboutBody"></div>
       </section>
 
       <!-- ---------------- settings ---------------- -->
@@ -143,16 +154,11 @@
         <div class="rowflex settings-actions">
           <span class="muted">Saved to <span class="mono" id="settingsPath"></span></span>
           <span class="spacer" style="flex:1"></span>
-          <button class="btn sm" id="refreshReleases">Refresh releases</button>
           <button class="btn primary sm" id="saveBtn">Save</button>
         </div>
         <div id="settingsBody" class="settings-grid"></div>
       </section>
 
-      <!-- ---------------- system ---------------- -->
-      <section id="page-system" class="hidden">
-        <div id="systemBody"></div>
-      </section>
 
     </div>
   </div>

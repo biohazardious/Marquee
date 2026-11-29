@@ -55,35 +55,35 @@ anywhere you need a categorised MAME set.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/overview.png" alt="Overview: 11,987 games selected, 10,022 already in the library, 1,975 still to fetch, and the health of the setup"></td>
+    <td width="50%"><img src="docs/screenshots/overview.png" alt="Overview: your console has every game you picked — 10,022 games on the console, nothing to download, 266.8 GB free, and the last updates"></td>
     <td width="50%"><img src="docs/screenshots/game-details.png" alt="A game's details: Street Fighter III 3rd Strike with its title screen, year, controls, screen, and where it is filed"></td>
   </tr>
   <tr>
-    <td><b>Overview</b> — the four stages from source folder to console, each with the
-      number that matters, and one recommendation for what to do next.</td>
+    <td><b>Overview</b> — one answer to "where does my console stand?", three figures
+      that open their pages, and a list of problems only when there is one.</td>
     <td><b>Every game</b> — title screen, year, manufacturer, controls, screen, the
       folder it goes to, and whether its files match the release.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/selection.png" alt="Selection: the Shooter genre open to Flying Vertical, each game with a tick box, its flags and its size"></td>
-    <td><img src="docs/screenshots/transfer.png" alt="Transfer: what the next run will copy, replace, move, delete and leave alone, before it runs"></td>
+    <td><img src="docs/screenshots/selection.png" alt="Selection: the rules beside the genre tree, with the Shooter genre open to its categories, each with a tick box, a game count and a size"></td>
+    <td><img src="docs/screenshots/update.png" alt="The update preview: one sentence saying what will happen, then what is copied, replaced, moved, deleted and left alone, before anything runs"></td>
   </tr>
   <tr>
-    <td><b>Selection</b> — tick a genre, a category or one game; the counts and sizes
-      are what that choice actually costs.</td>
-    <td><b>Transfer</b> — what the next run will do, before it does it: 10,017 games
-      left alone, 5 files renamed rather than copied again.</td>
+    <td><b>Selection</b> — the rules on the left, the tree on the right: tick a genre, a
+      category or one game; the counts and sizes are what that choice costs.</td>
+    <td><b>Update console</b> — what an update will do, in one sentence and in five
+      rows, before anything is written to the console.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/wanted.png" alt="Wanted: 1,975 games missing, 36.6 GB to download, 27 disks to fetch"></td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings: where the romset is, the console's library address with a Test button, how games are filed, gamelist.xml and artwork"></td>
     <td align="center">
       <img src="docs/screenshots/phone-overview.png" alt="Overview on a phone" width="46%">
       <img src="docs/screenshots/phone-library.png" alt="Library posters on a phone" width="46%">
     </td>
   </tr>
   <tr>
-    <td><b>Wanted</b> — what the selection still lacks, priced from the release
-      torrent, one button away from the download client.</td>
+    <td><b>Settings</b> — the three connections, each with a Test; everything a first
+      run can leave alone folded under Advanced.</td>
     <td><b>On a phone</b> — the same pages, laid out for a small screen.</td>
   </tr>
 </table>
@@ -182,19 +182,26 @@ needed for SFTP and is an optional extra.
 
 ## The pages
 
-A dark web UI with nine pages, in the order the work happens:
+A dark web UI with five pages in the sidebar and one action, **Update console**, in
+the top bar on every page:
 
-- **Overview** — where the library stands and what to do next. The four stages
-  (source folder → selection → fetch → library) as cards with the number that matters
-  on each, one recommendation at the top worked out from the same figures ("2.9 GB
-  ready to go into the library", "your settings moved on — rebuild the plan"), the
-  health of the setup, the free space the next transfer needs, and the last runs.
-  It is the page the app opens on. The topbar pill says the same thing from every
-  other page, and the status bar under it says what is happening *right now* --
-  "Transferring 1.1 GB of 2.9 GB · 118 MB/s · 15s left · mslug.zip", "Checking the
-  library 4,210 of 10,223", "Stopped: no space left on device" -- with the download
-  client beside it: unreachable and why, connected, or "Downloading 1 release · 11.9
-  MB/s · 38 GB left · 55m left".
+- **Overview** — where the console stands and what to do next. One line at the top
+  worked out from the figures ("Your console has every game you picked", "Your
+  selection changed", "2.9 GB ready to go to the console") with the one button that
+  moves things on; three figures — games on the console, games still to download,
+  free space on the console — each opening its page; a **Needs attention** list that
+  appears only when something does (a newer MAME release, a library folder that is not
+  there, a console switched off, too little space); and the last few updates.
+  It is the page the app opens on. The status bar under the top bar says what is
+  happening *right now* -- "Updating the console 1.1 GB of 2.9 GB · 118 MB/s · 15s
+  left · mslug.zip", "Checking the library 4,210 of 10,223", "Stopped: no space left
+  on device" -- with the download client beside it: unreachable and why, connected,
+  or "Downloading 1 release · 11.9 MB/s · 38 GB left · 55m left".
+  From here, **To download** lists the games the selection asks for that are not on
+  disk yet, grouped by genre and priced from the release torrent, with a button that
+  asks the download client for exactly those. It is also where you move the library to
+  a newer MAME release: it compares the two catalogues and fetches only the machines
+  whose bytes actually changed.
 - **Library** — every machine the selection covers, downloaded or not, as a poster
   grid or a dense table. On a fresh install that is the whole catalogue: nothing is on
   disk, and the point of the page is choosing what should be.
@@ -208,54 +215,50 @@ A dark web UI with nine pages, in the order the work happens:
   working filter, but 3,229 of the 11,993 run with something imperfect about them and
   each one says what. **Download** asks the client for exactly what the filters are
   showing — it prices it first, and nothing is fetched until you say so.
-- **Selection** — one tree shaped like the library on disk: genre → category → game,
-  and then a branch named after your adult folder holding the same genres and
-  categories underneath it. catlist marks adult categories in the category name, so
-  the two halves are genuinely different categories filed in different folders, and
-  each side ticks without disturbing the other. Every row is a tick box with its
-  game count and size. Untick a genre, a category, or a single game; tick it again to
-  put it back, then **Save selection**. The tick box decides; clicking the game's name
-  opens it. The counts are what the selection asks for, not what happens to be
-  downloaded, so the tree means something on a fresh install. It takes the library's
-  filters too — genre, condition, adult, downloaded or not — and when one is set the
-  tree becomes a flat list of what matched, with **Leave all out** / **Put all back**
-  acting on the whole match rather than the page of it. Dropping every imperfectly
-  emulated game is 11,993 → 8,764 games and 494.9 → 322.6 GB. Only the largest 500
-  games of a category are drawn, but every tick box covers all of them.
-  Unticking something that is already on the console is a deletion waiting to
-  happen, so the heading says so at once -- "· 312 in the library · 4.1 GB to
-  delete" -- rather than only under **Delete** on the Transfer page after a rebuild.
-  Nothing goes until that page's "Also delete" box is ticked.
-- **Wanted** — the games the selection asks for that are not on disk yet, grouped by
-  genre and priced from the release torrent, with a button that asks the download
-  client for exactly those. Also where you move the library to a newer MAME release:
-  it compares the two catalogues and fetches only the machines whose bytes actually
-  changed. A partly-downloaded set is the normal state of things, so this gets a page
-  rather than a wall of names in a log.
-- **Left out** — everything that is not in the library, in the same tree as the
-  library. Six reasons: five are the working filters (a driver that does not run, a
-  BIOS set, a prototype) and are there so the question has an answer; the sixth is the
-  games you excluded by name, and those have a **Put back** on them. Excluding a game
-  used to be a one-way door — it was dropped before anything else ran, so it appeared
-  in no list, no search and no tree.
-- **Transfer** — what the next run will do, before it does it: what is copied, what is
-  replaced, what is merely renamed, what would be deleted and what is left alone.
-  Every row opens into the games and files it means. See
-  [What a transfer will do](#what-a-transfer-will-do).
-- **Activity** — the running job, the download queue, and the log.
-- **Settings** — media management, download client (with a Test button), indexer.
-  Only the ROM folder and the library are required: the CHD folder defaults to the
-  ROM folder (the disks are found inside it), and the MAME release to whatever the
-  source folder's name says.
+- **Selection** — what goes in, in two tabs.
+  **Included** has the **Rules** on the left — the console's MAME, preferred regions,
+  one game one ROM, adult titles, and the controls the cabinet has — and on the right
+  one tree shaped like the library on disk: genre → category → game, and then a branch
+  named after your adult folder holding the same genres and categories underneath it.
+  Every row is a tick box with its game count and size. Untick a genre, a category, or
+  a single game; tick it again to put it back, then **Save** (the rules and the tree
+  are saved together). The counts are what the selection asks for, not what happens to
+  be downloaded, so the tree means something on a fresh install. It takes the
+  library's filters too — genre, condition, adult, downloaded or not — and when one is
+  set the tree becomes a flat list of what matched, with **Leave all out** / **Put all
+  back** acting on the whole match. Dropping every imperfectly emulated game is 11,993
+  → 8,764 games and 494.9 → 322.6 GB. Unticking something that is already on the
+  console is a deletion waiting to happen, so the heading says so at once -- "· 312 in
+  the library · 4.1 GB to delete" -- and nothing goes until "Also delete" is ticked in
+  the update preview.
+  **Left out** is everything that is not in the library, in the same tree. Six
+  reasons: five are the working filters (no screen, a driver that does not run, a BIOS
+  set, a prototype) and are there so the question has an answer; the sixth is the games
+  you excluded by name, and those have a **Put back** on them.
+- **Activity** — the running job, the download queue, reclaiming the space of finished
+  torrents, and the log. Under it, **About**: **Check the library** (and the deep
+  check against the torrent's piece hashes), what the library on disk records, which
+  XML and catlist are in use, the releases Pleasuredome lists, and which Marquee this is.
+- **Settings** — the three connections: where the romset is, the console (the library
+  address, how games are filed, gamelist.xml and artwork), and the download client
+  (with a Test button). Everything a first run can leave alone — the CHD folder, the
+  MAME release, hardlink or copy, folder names, files to leave alone, remote path
+  mappings — is under **Advanced**, closed by default. Only the ROM folder and the
+  library are required: the CHD folder defaults to the ROM folder (the disks are found
+  inside it), and the MAME release to whatever the source folder's name says.
   The Library field has a **Test** button: for a share on the console
   (`smb://192.168.1.20/Batocera3/roms/mame`) it connects and reads the top level --
   "Reached 192.168.1.20, share Batocera3: 48 entries (Music, Multiplay, …)" -- since
   the folder picker can only walk this machine's own disks.
-- **System** — which XML and catlist are in use, what the library on disk records,
-  **Check the library**, and the breakdown of every machine the filters dropped. On
-  0.289 that is 4,323 of 16,350 before your own exclusions — 2,861 with no screen at
-  all, 949 whose driver does not work, 306 prototypes and betas, 206 BIOS and device
-  sets.
+  An address with no user logs in as guest: a nameless login first, then the name
+  `guest`, which Batocera 44 and later need (they set `map to guest = never`). A
+  share that wants a real account takes `smb://user:password@host/share/...`.
+
+**Update console** never writes anything by itself. It works out what the selection
+needs (again, only if the selection changed since last time) and opens the update
+preview: one sentence saying what will happen ("782 moves on the console. Nothing is
+downloaded or deleted."), what is copied, replaced, renamed, deleted or left alone,
+and the button that starts it. See [What an update will do](#what-an-update-will-do).
 
 ## Starting from nothing
 
@@ -265,16 +268,16 @@ torrent. That is the case the whole thing is shaped around.
 1. **Settings** → point **Library** at where the games should end up, fill in the
    **Download client**, press Test. Leave the ROM and CHD folders at the folder your
    client downloads into; Marquee finds the set inside it.
-2. **Build plan.** No files are needed for this — it reads MAME's own XML and
+2. **Update console.** No files are needed for this — it reads MAME's own XML and
    catlist.ini for the release you chose and works out the catalogue. About 12,000
-   games, filed by genre and category.
+   games, filed by genre and category; nothing is written yet.
 3. **Library** → filter. By genre, by search, by adult, by year — whatever narrows it
    to what you actually want.
 4. **⬇ Download.** It reads the release's file table — which means adding the torrent
    to your client *stopped*, so its own metadata arrives and none of its content — and
    tells you what that selection costs. 16 Metal Slug games: 936 MB of a 152 GB set.
    Confirm, and the client fetches those files and skips the other 44,150.
-5. When it finishes, **Build plan** again, look at **Transfer**, and run it. The games
+5. When it finishes, press **Update console** again, read the preview, and start it. The games
    land under `Genre/Category/machine.zip`, with a `gamelist.xml` and artwork for the
    console.
 
@@ -296,7 +299,7 @@ replaced, a chip renamed, a mask ROM redumped — so `strider2.zip` from 0.252 a
 checks for existence carries those differences for ever, and that is the difference
 between a copy of a romset and one that is kept up to date.
 
-**Check the library**, on the System page or beside the Transfer summary, works on a local
+**Check the library**, under Activity › About or beside the update preview's summary, works on a local
 folder and on an SMB or SFTP share alike (each zip's central directory is read in place;
 plain FTP cannot seek, so it is the one destination that cannot be checked). It
 reads every zip's central directory — entry names and CRC-32s, no unpacking — and
@@ -321,9 +324,10 @@ out of date, 168 missing an inherited ROM** — 5.8 GB to bring up to date, agai
 GB to fetch the set again. What the check finds outranks what the file sizes say, so a
 redump that happens to weigh the same as the dump it replaces is still replaced.
 
-### What a transfer will do
+### What an update will do
 
-The **Transfer** page is the diff between the library and the selection, in five rows,
+The update preview — what **Update console** opens — is the diff between the library
+and the selection, in five rows,
 each of which opens into the games and files it means:
 
 | | |
@@ -335,7 +339,7 @@ each of which opens into the games and files it means:
 | **Leave alone** | already correct, and not touched |
 
 Each kind can be read as one list or **by genre** -- the same genre → category →
-game tree the Selection page uses, so a run reads as what it does to the library
+game tree the Selection page uses, so an update reads as what it does to the library
 ("Platform: 65 games, 38 GB, most of it Run Jump") and not as 1,144 lines.
 
 Nothing is deleted unless the box is ticked, and every candidate says *why* it is one:
@@ -351,7 +355,7 @@ counting as missing.
 
 ### Updating a library you already have
 
-Point **Library** at an existing romset and build a plan. What is already there and
+Point **Library** at an existing romset and press **Update console**. What is already there and
 still wanted is counted as already there — not copied again, and not reported as
 something to download. A real 0.252 library came out as 7,256 of 8,764 games already
 present, 1,508 to fetch and the rest accounted for.
@@ -417,7 +421,7 @@ about what you have, not only a place to put things.
 - **An ignore list** for what is in the library but not Marquee's — a BIOS pack's
   `neogeo.zip`, `pgm.zip` and friends at the top level, for the older libretro cores.
   Never deleted, moved or counted. `*.zip` covers every zip at the top level and
-  nothing below it; the Transfer page's delete list adds files with one click.
+  nothing below it; the update preview's delete list adds files with one click.
 
 ### Acquisition
 

@@ -61,7 +61,7 @@ export function render() {
           : data.waiting
             ? 'Marquee checks every minute whether the library answers, and plans by '
               + 'itself as soon as it does — switch the console on and this page fills in.'
-            : 'Build a plan first. Marquee then compares the selection with what the '
+            : 'Press Update console first. Marquee then compares the selection with what the '
               + 'library already holds, and whatever is missing is listed here.',
       })));
     return;
@@ -196,7 +196,7 @@ function result(data) {
         (data.leaving_examples || []).map((row) => row.description || row.name).join(', '),
         (data.leaving_examples || []).length >= 12 ? '…' : '',
         ` — MAME ${data.to} no longer runs them or no longer has them. They stay in the `
-        + 'library until you tick “Also delete” on the Transfer page.')
+        + 'library until you tick “Also delete” in the update preview.')
       : null);
 
   if (!data.fetch.length) {
@@ -210,7 +210,7 @@ function result(data) {
     el('div', { class: 'banner info' },
       `${plural(data.fetch.length, 'game', 'games')} to fetch to move from ${data.from} to ${data.to}. `
       + `The other ${count(data.unchanged)} are already the right bytes on disk. `
-      + `Then set MAME ${data.to} in Settings and build the plan: disks, and the transfer, follow from it.`),
+      + `Then set MAME ${data.to} in Settings › Advanced and press Update console: disks, and the update, follow from it.`),
     data.examples.length
       ? el('div', { class: 'hint', style: 'margin-bottom:10px',
           text: `Changed, for instance: ${data.examples.join(', ')}` })
@@ -319,7 +319,7 @@ function fetchPanel() {
                 clear(result);
                 append(result, el('div', { class: 'banner good' },
                   `Queued — ${done.bytes_human} across ${(done.parts || []).length} torrent(s). `
-                  + 'Watch Activity; when it has finished, build a plan and transfer.'),
+                  + 'Watch Activity; when it has finished, press Update console.'),
                   ...(done.parts || []).filter((part) => !part.error).map((part) => landingNote(part)));
               } catch (error) {
                 clear(result);

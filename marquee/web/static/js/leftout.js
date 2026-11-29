@@ -16,7 +16,7 @@ import { open as openGame } from './library.js';
 
 const ROWS = 500;
 
-/* Short enough to sit in a badge. The System page spells them out in full. */
+/* Short enough to sit in a badge; the reason filter above the tree spells them out. */
 const LABELS = {
   blacklisted: 'excluded by name',
   screenless: 'no screen',
@@ -89,7 +89,7 @@ function putBack(names, label) {
         names ? { machines: names } : {
           filters: { reason: 'blacklisted', condition: V.condition, query: V.query },
         });
-      button.textContent = `${count(done.restored)} back — build a plan`;
+      button.textContent = `${count(done.restored)} back — Update console takes them in`;
       // The file changed; the selection page follows it on the next snapshot.
       refresh().catch(() => {});
     } catch (error) {
@@ -343,7 +343,7 @@ function draw(host) {
       el('div', {
         text: V.loaded
           ? 'Nothing was left out.'
-          : 'Build a plan first and whatever it leaves out will be listed here.',
+          : 'Press Update console once and whatever the selection leaves out is listed here.',
       })));
     return;
   }

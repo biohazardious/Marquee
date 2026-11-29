@@ -9,6 +9,12 @@
 import { icon } from './icons.js';
 import { $, append, clear, count, el, human, plural, pressable, sortControl, store, stored } from './util.js';
 import { api, lock, post, state } from './api.js';
+import { updateHeadline } from './status.js';
+
+/* app.js owns Update console; the preview's "Work out again" asks it to plan anew
+   whatever the form says -- for torrents removed or files changed on disk. */
+let workOut = null;
+export function onWorkOut(fn) { workOut = fn; }
 
 const V = {
   data: null, kind: '', query: '', offset: 0, error: '', busy: false,
@@ -118,7 +124,7 @@ function kindRow(entry) {
 
 function summaryPanel(data) {
   return el('div', { class: 'panel' },
-    el('h2', {}, 'What the next transfer will do',
+    el('h2', {}, 'What the update will do',
       el('span', { class: 'sub', text: `${data.to_transfer_human} to copy` })),
     el('div', { class: 'body tight' },
       el('table', { class: 'grid' },
@@ -398,7 +404,7 @@ function rowsPanel(data) {
       data.kind === 'fetch'
         ? el('div', { class: 'hint' },
           'This run cannot do anything with these: there is no file here to place. ',
-          el('a', { href: '#wanted', text: 'Wanted' }),
+          el('a', { href: '#wanted', text: 'To download' }),
           ' prices them and asks the download client for them.')
         : null));
 }
@@ -409,7 +415,7 @@ function goPanel(data) {
   const busy = ['planning', 'copying', 'checking'].includes(state.data.state);
   const go = el('button', {
     class: 'btn primary', disabled: busy,
-    text: busy ? 'Busy…' : 'Start transfer',
+    text: busy ? 'Busy…' : 'Start update',
   });
   const deleting = Boolean(V.remove && data.delete_bytes);
   const orphans = data.kinds.find((one) => one.kind === 'orphan') || { files: 0 };
@@ -417,7 +423,7 @@ function goPanel(data) {
   if (deleting) {
     go.textContent = armed
       ? `Delete ${plural(orphans.files, 'file', 'files')} and start — sure?`
-      : `Delete ${plural(orphans.files, 'file', 'files')} and start`;
+      : `Delete ${plural(orphans.files, 'file', 'files')} and start the update`;
     go.classList.add('danger');
   }
   go.onclick = async () => {
@@ -450,8 +456,11 @@ function goPanel(data) {
   // of the work is renames, and "0 B to copy" beside 944 of them reads as "nothing
   // will happen".
   const moving = data.kinds.find((one) => one.kind === 'move') || { files: 0 };
+  const again = el('button', { class: 'btn', disabled: busy, text: 'Work out again',
+    title: 'Read the folders and the library again, even though the selection has not changed',
+    onclick: () => workOut?.() });
   return el('div', { class: 'rowflex', style: 'gap:12px;margin-top:4px' },
-    go,
+    go, again,
     el('b', { text: `${data.to_transfer_human} to copy` }),
     moving.files
       ? el('b', { text: `${plural(moving.files, 'file', 'files')} to move` })
@@ -481,14 +490,17 @@ export function render() {
     host.append(el('div', { class: 'empty' },
       el('div', { class: 'big' }, icon('transfer')),
       el('div', {
-        text: V.busy
+        // Update console starts the plan and opens this page at once.
+        text: V.busy || state.data.state === 'planning'
           ? 'Working out the difference…'
-          : 'Build a plan first. Marquee then compares it with what the library '
-            + 'already holds, and everything the next transfer would do is listed here.',
+          : 'Press Update console. Marquee compares your selection with what the library '
+            + 'already holds, and everything the update would do is listed here first.',
       })));
     return;
   }
 
-  append(host, summaryPanel(data), checkNote(data), rowsPanel(data),
+  append(host,
+    el('p', { class: 'update-headline', text: updateHeadline(data, Boolean(V.remove)) }),
+    summaryPanel(data), checkNote(data), rowsPanel(data),
     deletePanel(data), goPanel(data));
 }

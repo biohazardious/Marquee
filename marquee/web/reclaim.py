@@ -30,7 +30,7 @@ class ReclaimMixin:
         config = self.current_config()
         plan = self.job.plan
         if plan is None or plan.sync is None:
-            raise MarqueeError("Build a plan first: it is what says which files the "
+            raise MarqueeError("Press Update console first: it is what says which files the "
                                "library already has.")
         # Files the library holds, as they were found in the source folder: a KEEP
         # with a source is "this torrent file is already there, at this size".

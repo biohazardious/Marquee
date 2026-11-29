@@ -101,7 +101,7 @@ class SettingsMixin:
         """
         plan = self.job.plan
         if plan is None or plan.left_out is None:
-            raise MarqueeError("Build a plan first, so there is something to look at.")
+            raise MarqueeError("Press Update console first, so there is something to look at.")
 
         body = body or {}
         names = body.get("machines")

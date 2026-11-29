@@ -254,7 +254,7 @@ class Job:
         when something has actually changed.
         """
         if self.plan is None:
-            raise MarqueeError("Build a plan first, so there is something to check.")
+            raise MarqueeError("Press Update console first, so there is something to check.")
         if not xml_file:
             raise MarqueeError("The release's XML is not on disk to check against.")
         plan, config = self.plan, self.config

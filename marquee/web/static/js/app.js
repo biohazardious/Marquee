@@ -1,51 +1,54 @@
 /* The shell: sidebar, routing, and the few actions that span pages. */
 
-import { $, ago, append, banner, clear, count, debounce, duration, el, human, plural } from './util.js';
+import { $, append, banner, clear, count, debounce, duration, el, human, plural } from './util.js';
 import * as api from './api.js';
 import * as changes from './changes.js';
 import * as leftout from './leftout.js';
 import * as library from './library.js';
 import * as selection from './selection.js';
 import * as settings from './settings.js';
+import * as rules from './rules.js';
 import * as activity from './activity.js';
+import * as about from './about.js';
 import * as wanted from './wanted.js';
 import * as overview from './overview.js';
 import { icon } from './icons.js';
-
-/* In the order the work happens: what is here, what you want, what is missing, what
-   the run will do, and then the machinery. The group labels say so. */
-const PAGES = [
-  { id: 'overview', label: 'Overview', icon: 'overview', group: '' },
-  { id: 'library', label: 'Library', icon: 'library', group: 'Collection' },
-  { id: 'selection', label: 'Selection', icon: 'selection' },
-  { id: 'leftout', label: 'Left out', icon: 'leftout' },
-  { id: 'wanted', label: 'Wanted', icon: 'wanted', group: 'Getting it there' },
-  { id: 'changes', label: 'Transfer', icon: 'transfer' },
-  { id: 'activity', label: 'Activity', icon: 'activity' },
-  { id: 'settings', label: 'Settings', icon: 'settings', group: 'Setup' },
-  { id: 'system', label: 'System', icon: 'system' },
-];
+import { NAV, PAGES, canonical, labelOf, resolve } from './routes.js';
+import { updateAction } from './status.js';
 
 /* "#library/galaga" opens the library with that game's panel already showing, so a
-   game can be linked to and come back the same way after a reload. */
+   game can be linked to and come back the same way after a reload. Which page each
+   name opens, and which sidebar entry it lights, is routes.js's to say. */
 function route() {
-  const [name, detail] = (location.hash || '#overview').slice(1).split('/');
-  return { page: PAGES.some((entry) => entry.id === name) ? name : 'overview', detail };
+  return resolve(location.hash || '#overview');
 }
 
 let page = route().page;
 
 /* ---------------- routing ---------------- */
 
-function show(next, detail) {
+function show(name, detail) {
+  // An old name ("system") opens the page that took it in.
+  const target = resolve(`#${name}`);
+  const next = target.page;
   page = next;
   const want = detail ? `#${next}/${detail}` : `#${next}`;
-  if (location.hash !== want) location.hash = want;
+  if (location.hash !== want) {
+    // "#system" is "#activity" by another name: replaced, not added, or Back lands on
+    // the old name -- the same page -- and takes a second press.
+    if (canonical(location.hash || '#overview') === want) history.replaceState(null, '', want);
+    else location.hash = want;
+  }
   for (const entry of PAGES) {
     $(`page-${entry.id}`)?.classList.toggle('hidden', entry.id !== next);
-    $(`nav-${entry.id}`)?.classList.toggle('on', entry.id === next);
   }
-  $('pageTitle').textContent = PAGES.find((entry) => entry.id === next).label;
+  for (const id of NAV) $(`nav-${id}`)?.classList.toggle('on', id === target.nav);
+  // Included / Left out are two tabs of one page.
+  for (const tab of document.querySelectorAll('.tabs a[data-tab]')) {
+    if (tab.dataset.tab === next) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  $('pageTitle').textContent = labelOf(next);
   $('sidebar')?.classList.remove('open');
   // A game's drawer belongs to the library page; it used to stay open over whatever
   // page Back navigated to.
@@ -55,6 +58,10 @@ function show(next, detail) {
     library.artStatus().then(library.renderArtBar);
   }
   if (next === 'selection') {
+    // Drawn again from the saved settings unless something here is unsaved: a rule
+    // changed in another tab would otherwise be written back by the next Save.
+    if (!$('parents_only') || !rules.edited()) rules.render($('rulesBody'));
+    rules.renderConsoleVersions(api.state.data.versions?.data || []);
     selection.enter(api.state.data.plan);
     selection.render();
     showSelectionSaveState();
@@ -62,9 +69,12 @@ function show(next, detail) {
   if (next === 'leftout') leftout.load();
   if (next === 'changes') changes.load();
   if (next === 'wanted') wanted.load();
-  if (next === 'activity') { activity.render(api.state.data); activity.poll(); }
-  if (next === 'settings') { settings.render(); settings.renderReleases(api.state.releases); }
-  if (next === 'system') renderSystem();
+  if (next === 'activity') {
+    activity.render(api.state.data);
+    activity.poll();
+    about.render($('aboutBody'), api.state.data, api.state.releases);
+  }
+  if (next === 'settings') settings.render();
   if (next === 'overview') overview.render(withStale(api.state.data));
   if (detail && next === 'library') library.open(detail);
 }
@@ -82,17 +92,19 @@ window.addEventListener('hashchange', () => {
 function buildNav() {
   const nav = $('nav');
   clear(nav);
-  for (const entry of PAGES) {
-    if (entry.group) nav.append(el('div', { class: 'group', text: entry.group }));
+  const lit = resolve(`#${page}`).nav;
+  for (const id of NAV) {
+    const entry = PAGES.find((one) => one.id === id);
     nav.append(el('a', {
       href: `#${entry.id}`, id: `nav-${entry.id}`,
-      class: entry.id === page ? 'on' : '',
+      class: entry.id === lit ? 'on' : '',
       onclick: (event) => { event.preventDefault(); show(entry.id); },
     },
       icon(entry.icon),
       el('span', { text: entry.label }),
       entry.id === 'activity' ? el('span', { class: 'tag hidden', id: 'activityTag' }) : null,
-      entry.id === 'wanted' ? el('span', { class: 'tag hidden', id: 'wantedTag' }) : null));
+      // What is still to download is counted on the page it is reached from.
+      entry.id === 'overview' ? el('span', { class: 'tag hidden', id: 'wantedTag' }) : null));
   }
 }
 
@@ -124,110 +136,46 @@ function renderSidefoot(data) {
   }
 }
 
-/* Checking the library against the release, rather than trusting the filenames.
-
-   A name match says nothing: MAME replaces bad dumps and renames chips between
-   releases, and a library that never looks inside carries those changes for ever.
-   Reading each zip's directory is about a minute for 10,000 games on a local disk,
-   ten over a share, and is exact. The answer is kept for later plans. */
-function libraryCheck(data) {
-  const found = (data.plan || {}).states;
-  const busy = data.state === 'checking';
-  const button = el('button', {
-    class: 'btn primary sm', disabled: busy || !data.plan,
-    text: busy ? 'Checking…' : 'Check the library',
-  });
-  button.onclick = async () => {
-    button.disabled = true;
-    try { await api.post('/api/check', {}); } catch (error) { banner(error.message, 'bad'); }
-  };
-  /* The deep check reads every disk in full and hashes it against the torrent's own
-     piece hashes: the one exact answer to "was this copied before it finished". It
-     needs the download client and takes as long as reading the library does. */
-  const deep = el('button', {
-    class: 'btn sm', disabled: busy || !data.plan || !(data.config || {}).download_client,
-    text: 'Deep check',
-    title: 'Hash every disk against the torrent it came from (reads the whole library)',
-  });
-  deep.onclick = async () => {
-    deep.disabled = true;
-    try { await api.post('/api/check', { deep: true }); } catch (error) { banner(error.message, 'bad'); }
-  };
-
-  const rows = found && Object.keys(found).length
-    ? el('table', { class: 'grid' }, el('tbody', {},
-      [['stale', 'Out of date'], ['damaged', 'Damaged'],
-        ['incomplete', 'Missing an inherited ROM'], ['current', 'Matches the release']]
-        .filter(([key]) => found[key])
-        .map(([key, label]) => el('tr', { style: 'cursor:default' },
-          el('td', {}, label),
-          el('td', { class: 'num nowrap', text: count(found[key]) })))))
-    : null;
-
-  return el('div', { class: 'panel' },
-    el('h2', {}, 'The library itself',
-      el('span', { class: 'sub', text: data.plan?.checked_at
-        ? `checked ${ago(data.plan.checked_at)}` : 'is what is there still the right file?' }),
-      el('span', { class: 'spacer' }), deep, button),
-    el('div', { class: 'body tight' },
-      rows,
-      el('div', { class: 'hint', text: rows
-        ? 'Each zip was read and its ROMs compared with the release, entry by entry; '
-          + 'each disk was opened and, where a finished download or the torrent\u2019s '
-          + 'piece hashes were there to compare against, held to them. '
-          + 'Anything out of date counts as something to fetch.'
-        : 'Not checked yet. Until it is, a game counts as present because a file with '
-          + 'its name and size is there. A check opens each one and compares it with '
-          + 'the release; on a share that takes a while \u2014 about ten minutes for '
-          + 'ten thousand games.' })));
-}
-
-/* Where the rest went. 4,323 of 0.289's 16,350 machines never reach the library, and
-   showing only the two totals leaves that as a mystery the app never answers. */
-function filteredOut(resolution) {
-  const rows = resolution.filtered || [];
-  if (!rows.length) return null;
-  const total = rows.reduce((sum, entry) => sum + entry.count, 0);
-  return el('div', { class: 'panel' },
-    el('h2', {}, 'Left out',
-      el('span', { class: 'sub', text: `${plural(total, 'machine', 'machines')}` })),
-    el('div', { class: 'body tight' },
-      el('table', { class: 'grid' },
-        el('tbody', {}, rows.map((entry) => el('tr', { style: 'cursor:default' },
-          el('td', {}, entry.label),
-          el('td', { class: 'num nowrap', text: count(entry.count) }))))),
-      el('div', { class: 'hint', text:
-        'These never reach the library or the selection tree. Everything that is left '
-        + 'runs \u2014 see the Condition filter for how well.' })));
-}
-
 const row = (key, value) => el('div', { class: 'stat' },
   el('span', { text: key }), el('b', { text: value }));
 
 /* ---------------- top actions ---------------- */
 
-async function buildPlan() {
-  const button = $('planBtn');
+/* The one action: Update console opens the preview of what an update would do.
+
+   Working out the plan is its first half, done again only when there is none or the
+   selection has moved on -- never on top of a job already running. Nothing is written
+   to the console here: the preview's own button starts the run, next to the figures
+   it is about to act on. */
+let updating = false;
+
+async function updateConsole({ again = false } = {}) {
+  // Two buttons start this (the top bar and the Overview's); a quick second press
+  // used to send a second plan and come back as "a job is already running".
+  if (updating) return;
+  updating = true;
+  const button = $('copyBtn');
+  const data = api.state.data;
+  const busy = ['planning', 'copying', 'checking'].includes(data.state) ? data.state : null;
+  // Games that finished downloading since are not in the plan yet: an unchanged
+  // selection used to leave them out for good.
+  const arrived = Boolean(api.state.queue?.finished_since_plan?.games);
   button.disabled = true;
   try {
-    await api.post('/api/save', { ...settings.values(), ...selection.lists() });
-    await api.post('/api/plan', {});
-    show('activity');
+    if (updateAction({ hasPlan: Boolean(data.plan), stale: dirty(), busy, arrived, again })
+        === 'plan-then-open') {
+      // settings.values() carries the rules too: one form, whichever page it is on.
+      await api.post('/api/save', { ...settings.values(), ...selection.lists() });
+      await api.post('/api/plan', {});
+      await api.refresh();
+    }
+    show('changes');
   } catch (error) {
     banner(error.message, 'bad');
   } finally {
     button.disabled = false;
+    updating = false;
   }
-}
-
-/* Transfer shows what a transfer would do rather than starting one.
-
-   A run copies, replaces, renames and -- if asked -- deletes, and until this page
-   existed the only way to find out which was to let it happen and read the log. The
-   button that starts it is on the page, next to the figures it is about to act on. */
-function showChanges() {
-  show('changes');
-  changes.load();
 }
 
 /* ---------------- unlock ---------------- */
@@ -274,71 +222,6 @@ function unlock() {
 }
 
 export { banner };
-
-/* ---------------- system ---------------- */
-
-function renderSystem() {
-  const host = $('systemBody');
-  clear(host);
-  const data = api.state.data;
-  const resolution = data.resolution || {};
-  const destination = data.destination;
-
-  host.append(el('div', {},
-    el('div', { class: 'panel' },
-      el('h2', {}, 'Status'),
-      el('div', { class: 'body' },
-        el('dl', { class: 'facts' },
-          el('dt', { text: 'ROM folder' }), el('dd', { class: 'mono', text: resolution.rom_dir || '—' }),
-          el('dt', { text: 'CHD folder' }), el('dd', { class: 'mono', text: resolution.chd_dir || '—' }),
-          el('dt', { text: 'MAME XML' }), el('dd', { class: 'mono', text: resolution.xml_file || '—' }),
-          el('dt', { text: 'XML version' }), el('dd', { text: resolution.xml_version || '—' }),
-          el('dt', { text: 'catlist.ini' }), el('dd', { class: 'mono', text: resolution.catlist_file || '—' }),
-          el('dt', { text: 'Machines read' }), el('dd', { text: count(resolution.machines_read) }),
-          el('dt', { text: 'Machines kept' }), el('dd', { text: count(resolution.machines_kept) })))),
-    libraryCheck(data),
-    filteredOut(resolution),
-    destination
-      ? el('div', { class: 'panel' },
-          el('h2', {}, 'Library on disk',
-            el('span', { class: 'sub', text: destination.copy_path || '' })),
-          el('div', { class: 'body' },
-            el('dl', { class: 'facts' },
-              el('dt', { text: 'MAME version' }), el('dd', { text: destination.mame_version || '—' }),
-              el('dt', { text: 'Last run' }),
-              el('dd', { text: destination.updated ? destination.updated.replace('T', ' ').slice(0, 19) : '—' }),
-              el('dt', { text: 'Machines' }), el('dd', { text: count(destination.machines) }),
-              el('dt', { text: 'Files' }), el('dd', { text: count(destination.files) }),
-              el('dt', { text: 'Size' }), el('dd', { text: destination.bytes ? human(destination.bytes) : '—' }),
-              el('dt', { text: 'Runs' }), el('dd', { text: count(destination.runs) }))))
-      : null,
-    el('div', { class: 'panel' },
-      el('h2', {}, 'About',
-        el('span', { class: 'sub', text: data.app ? `Marquee ${data.app.version}` : '' })),
-      el('div', { class: 'body' },
-        data.app ? el('dl', { class: 'facts' },
-          el('dt', { text: 'Version' }), el('dd', { text: data.app.version }),
-          el('dt', { text: 'Build' }), el('dd', { class: 'mono', text: data.app.build }),
-          el('dt', { text: 'Newest' }),
-          el('dd', {}, data.app.update?.latest
-            ? (data.app.update.newer
-              ? el('a', { href: data.app.update.url, target: '_blank', rel: 'noreferrer',
-                text: `${data.app.update.latest} — pull the new image` })
-              : data.app.update.latest === data.app.version
-                ? `${data.app.update.latest} — this is it`
-                : `${data.app.update.latest} is the newest tagged; this build is ahead of it`)
-            : (data.app.update?.error ? 'could not reach GitHub just now; it tries again within the hour' : 'checking…'))) : null,
-        el('p', { class: 'muted' },
-          'Marquee builds a categorised MAME library out of the Pleasuredome sets, '
-          + 'fetching only the machines you actually keep. '),
-        el('p', { class: 'muted', style: 'margin-bottom:0' },
-          el('a', { href: 'https://github.com/biohazardious/Marquee', target: '_blank',
-            rel: 'noreferrer', text: 'Source and releases' }), ' · ',
-          el('a', { href: 'https://hub.docker.com/r/biohazardious/marquee', target: '_blank',
-            rel: 'noreferrer', text: 'Docker Hub' }), ' · ',
-          el('a', { href: 'https://pleasuredome.github.io/pleasuredome/mame/index.html',
-            target: '_blank', rel: 'noreferrer', text: 'Pleasuredome index' }))))));
-}
 
 /* ---------------- wiring ---------------- */
 
@@ -403,6 +286,7 @@ function onState(data) {
     // so a second Save put them back. The form on screen is never redrawn here --
     // values() reads the inputs, not this -- so nothing being typed is disturbed.
     settings.adopt(data.config);
+    rules.adopt(data.config);
     if ($('settingsPath')) $('settingsPath').textContent = data.config.settings_path || '';
     const lists = {
       genres: data.config.blacklist_genres,
@@ -418,14 +302,13 @@ function onState(data) {
     if (!settingsAdopted) {
       settingsAdopted = true;
       if (page === 'settings') settings.render();
+      if (page === 'selection') rules.render($('rulesBody'));
     }
   }
 
   const busy = ['planning', 'copying', 'checking'].includes(data.state);
-  $('planBtn').disabled = busy;
-  // It opens the preview rather than starting anything, so there is no reason to
-  // lock it while a job runs -- watching what a run is doing is the point.
-  $('copyBtn').disabled = !data.plan;
+  // Update console opens the preview rather than starting anything, so it is never
+  // locked while a job runs -- watching what a run is doing is the point.
   $('cancelBtn').classList.toggle('hidden', !busy);
   const tag = $('activityTag');
   if (tag) {
@@ -455,8 +338,9 @@ function onState(data) {
     : BASE_TITLE;
   // Drawn once on navigation, before the first poll has landed -- so it has to be
   // drawn again when the numbers it reports turn up.
-  if (page === 'system') renderSystem();
+  if (page === 'activity') about.render($('aboutBody'), data, api.state.releases);
   if (page === 'settings') settings.renderVersions(data.versions);
+  if (page === 'selection') rules.renderConsoleVersions(data.versions?.data || []);
 }
 
 // The sidebar's own mark, for the one screen that has no sidebar.
@@ -507,8 +391,8 @@ function renderStatusJob(data) {
     el('i', { style: `width:${Math.max(0, Math.min(100, percent))}%` }));
 
   if (['planning', 'checking', 'copying'].includes(state)) {
-    const verb = { planning: 'Building the plan', checking: 'Checking the library',
-      copying: 'Transferring' }[state];
+    const verb = { planning: 'Working out what is needed', checking: 'Checking the library',
+      copying: 'Updating the console' }[state];
     const parts = [el('span', { class: 'pulse' }), el('b', { text: verb })];
     if (progress && progress.total) {
       const rate = rateOf(progress);
@@ -540,7 +424,7 @@ function renderStatusJob(data) {
   }
   if (state === 'done' && data.summary) {
     const s = data.summary;
-    append(host, icon('check'), el('b', { text: s.cancelled ? 'Transfer stopped early' : 'Transfer finished' }),
+    append(host, icon('check'), el('b', { text: s.cancelled ? 'Update stopped early' : 'Update finished' }),
       el('span', { class: 'muted', text:
         `${count(s.copied)} copied · ${count(s.moved)} moved · ${count(s.updated)} replaced`
         + (s.deleted ? ` · ${count(s.deleted)} deleted` : '')
@@ -551,14 +435,14 @@ function renderStatusJob(data) {
   if (plan) {
     const moving = (plan.sync?.new?.count || 0) + (plan.sync?.update?.count || 0)
       + (plan.sync?.move?.count || 0);
-    append(host, icon('check'), el('b', { text: 'Plan ready' }),
+    append(host, icon('check'), el('b', { text: 'Worked out' }),
       el('span', { class: 'muted', text: moving
-        ? `${plural(moving, 'file', 'files')} · ${plan.to_transfer_human} to transfer`
-        : 'nothing to transfer' }));
+        ? `${plural(moving, 'file', 'files')} · ${plan.to_transfer_human} to copy`
+        : 'nothing to do' }));
     host.className = 'status-job';
     return;
   }
-  append(host, icon('info'), el('span', { class: 'muted', text: 'Nothing running — build a plan to start.' }));
+  append(host, icon('info'), el('span', { class: 'muted', text: 'Nothing running — press Update console to start.' }));
   host.className = 'status-job off';
 }
 
@@ -607,10 +491,10 @@ function renderPlanPill(data) {
   if (!pill) return;
   clear(pill);
   const plan = data.plan;
-  if (!plan) { pill.className = 'planpill off'; pill.textContent = 'No plan yet'; return; }
+  if (!plan) { pill.className = 'planpill off'; pill.textContent = 'Not worked out yet'; return; }
   if (dirty()) {
     pill.className = 'planpill warn';
-    append(pill, icon('warn'), 'Settings changed — rebuild the plan');
+    append(pill, icon('warn'), 'Selection changed — Update console to see what it means');
     return;
   }
   const moving = (plan.sync?.new?.count || 0) + (plan.sync?.update?.count || 0)
@@ -619,8 +503,8 @@ function renderPlanPill(data) {
   // Renames copy nothing: "0 B to transfer" over 782 of them read as nothing to do.
   const copying = (plan.sync?.new?.count || 0) + (plan.sync?.update?.count || 0);
   append(pill, icon(moving ? 'transfer' : 'check'),
-    !moving ? 'Plan is current'
-      : copying ? `${plan.to_transfer_human} to transfer`
+    !moving ? 'Up to date'
+      : copying ? `${plan.to_transfer_human} to copy`
         : `${plural(moving, 'file', 'files')} to move`);
 }
 
@@ -635,13 +519,13 @@ function updateSelectionSummary() {
   clear(host);
   host.append(matches
     ? `${plural(plan.wanted, 'game', 'games')} · ${plan.wanted_bytes_human || plan.bytes_human} selected`
-    : `about ${plural(estimate.games, 'game', 'games')} · ${human(estimate.bytes)} — build a plan to confirm`);
+    : `about ${plural(estimate.games, 'game', 'games')} · ${human(estimate.bytes)} — Update console confirms it`);
   // The part that is easy to miss: unticking a game that is already on the console
   // is asking for it to leave. Said here, where the tick was, and not only under
-  // "Delete" on the Transfer page after a rebuild.
+  // "Delete" in the update preview.
   if (estimate.removed) {
     host.append(el('span', { class: 'leaving', title:
-      'These are in the library now. After a rebuild the Transfer page lists them under '
+      'These are in the library now. Update console lists them under '
       + 'Delete, and they go only if you tick "Also delete" there.' },
       `· ${count(estimate.removed)} in the library · ${human(estimate.removedBytes)} to delete`));
   }
@@ -657,7 +541,8 @@ function selectionUnsaved() {
   const now = selection.lists();
   const same = (a, b) =>
     JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
-  return !(same(saved.blacklist_genres, now.blacklist_genres)
+  // The Rules panel beside the tree is part of the same choice.
+  return rules.unsaved(saved) || !(same(saved.blacklist_genres, now.blacklist_genres)
     && same(saved.blacklist_categories, now.blacklist_categories)
     && same(saved.blacklist_roms, now.blacklist_roms));
 }
@@ -668,7 +553,7 @@ function showSelectionSaveState() {
   if (!save) return;
   const unsaved = selectionUnsaved();
   save.disabled = !unsaved;
-  save.textContent = unsaved ? 'Save selection' : 'Saved';
+  save.textContent = unsaved ? 'Save' : 'Saved';
   revert?.classList.toggle('hidden', !unsaved);
 }
 
@@ -676,9 +561,9 @@ async function saveSelection() {
   const button = $('selSave');
   button.disabled = true;
   try {
-    // Only the three lists. Saving the settings form alongside them would quietly
-    // commit edits somebody left half-finished on another page.
-    await api.post('/api/save', selection.lists());
+    // The three lists and the rules beside them. Saving the settings form alongside
+    // would quietly commit edits somebody left half-finished on another page.
+    await api.post('/api/save', { ...selection.lists(), ...rules.values() });
     // The poll's config is what "saved" is measured against, so it has to catch up
     // before the button can honestly say so.
     await api.refresh();
@@ -698,6 +583,8 @@ function revertSelection() {
     roms: saved.blacklist_roms,
   });
   selection.render();
+  rules.adopt(saved);
+  rules.render($('rulesBody'));
   updateSelectionSummary();
 }
 
@@ -764,8 +651,7 @@ async function boot() {
   $('libGroup').replaceWith(bar.group);
   $('libSort').replaceWith(bar.sort);
 
-  $('planBtn').onclick = buildPlan;
-  $('copyBtn').onclick = showChanges;
+  $('copyBtn').onclick = updateConsole;
   $('cancelBtn').onclick = async () => {
     try {
       const answer = await api.post('/api/cancel', {});
@@ -778,6 +664,8 @@ async function boot() {
   for (const box of document.querySelectorAll('.search:not(:has(.ico))')) box.prepend(icon('search'));
   $('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
   overview.onNavigate(show);
+  overview.onUpdate(updateConsole);
+  changes.onWorkOut(() => updateConsole({ again: true }));
   api.subscribeQueue(renderStatusClient);
   api.subscribeQueue(() => { if (page === 'activity') activity.poll(); });
   // A download that finishes changes the Overview's advice; redraw when the queue does.
@@ -818,7 +706,7 @@ async function boot() {
   // and "Title screens" in a row left the reader to guess which was which.
   for (const [id, caption] of [
     ['libGenre', 'Genre'], ['libHave', 'Have'], ['libCondition', 'Emulation'],
-    ['libState', 'Check'], ['libConsole', 'Console'], ['libStatus', 'Transfer'], ['libAdult', 'Adult'],
+    ['libState', 'Check'], ['libConsole', 'Console'], ['libStatus', 'Next update'], ['libAdult', 'Adult'],
     ['libArt', 'Art'], ['selGenre', 'Genre'], ['selHave', 'Have'],
     ['selCondition', 'Emulation'], ['selAdult', 'Adult'],
   ]) {
@@ -830,18 +718,7 @@ async function boot() {
   }
   $('selSave').onclick = saveSelection;
   $('selRevert').onclick = revertSelection;
-  $('refreshReleases').onclick = async (event) => {
-    event.target.disabled = true;
-    try {
-      await api.refreshReleases();
-      pollReleases();
-    } catch (error) {
-      banner(error.message, 'bad');
-    } finally {
-      event.target.disabled = false;
-    }
-  };
-  settings.onRefreshReleases(pollReleases);
+  about.onRefreshReleases(pollReleases);
   $('saveBtn').onclick = async () => {
     try {
       await api.post('/api/save', { ...settings.values(), ...selection.lists() });
@@ -852,6 +729,7 @@ async function boot() {
   };
 
   selection.onSelectionChange(updateSelectionSummary);
+  rules.onChange(() => { showSelectionSaveState(); renderPlanPill(api.state.data); });
   api.subscribe(onState);
 
   // Ask once before drawing anything. Starting the views first meant each of them
@@ -883,7 +761,7 @@ function begin() {
 async function pollReleases() {
   try {
     api.state.releases = await api.releases();
-    if (page === 'settings') settings.renderReleases(api.state.releases);
+    if (page === 'activity') about.renderReleases(api.state.releases);
     if (page === 'settings') settings.renderVersions(api.state.data.versions);
     if (api.state.releases.running) setTimeout(pollReleases, 1500);
   } catch { /* the indexer is optional */ }

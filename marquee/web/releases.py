@@ -171,7 +171,7 @@ class ReleasesMixin:
             raise MarqueeError("Already working that out.")
         plan = self.job.plan
         if plan is None:
-            raise MarqueeError("Build a plan first, so there is a library to move.")
+            raise MarqueeError("Press Update console first, so there is a library to move.")
 
         target = (body or {}).get("version")
         if not target:

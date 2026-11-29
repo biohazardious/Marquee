@@ -426,7 +426,7 @@ class DownloadsMixin:
         """
         plan = self.job.plan
         if plan is None:
-            raise MarqueeError("Build a plan first, so there is something to compare.")
+            raise MarqueeError("Press Update console first, so there is something to compare.")
 
         # Either what the library is missing, or what an upgrade would need.
         machines = (body or {}).get("machines")
@@ -528,7 +528,7 @@ class DownloadsMixin:
         """
         plan = self.job.plan
         if plan is None:
-            raise MarqueeError("Build a plan first, so there is something to choose from.")
+            raise MarqueeError("Press Update console first, so there is something to choose from.")
 
         body = body or {}
         names = body.get("machines")
