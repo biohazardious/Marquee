@@ -205,9 +205,19 @@ class TestConnection:
             def connect(self, *_args, **_kwargs):
                 return False
 
+        from marquee.errors import ConfigError
+
         monkeypatch.setattr(RemoteCopy, "SMBConnection", Refusing)
-        with pytest.raises(ConnectionError):
+        with pytest.raises(ConfigError):
             RemoteCopy.RemoteCopy("smb://10.0.0.1/Share/x")
+
+    def test_a_login_refused_on_reconnect_is_a_lost_session(self, monkeypatch):
+        """A file mid-transfer fails on its own; the run is not ended by it."""
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", self.GuestOnly)
+        copier = RemoteCopy.RemoteCopy("smb://10.0.0.1/Share/x")
+        monkeypatch.setattr(self.GuestOnly, "connect", lambda *_a, **_k: False)
+        with pytest.raises(ConnectionError, match="turned down"):
+            copier._reconnect()
 
     def test_tries_445_before_139(self, monkeypatch):
         attempts = []
@@ -222,7 +232,8 @@ class TestConnection:
 
         monkeypatch.setattr(RemoteCopy, "SMBConnection", Recording)
         RemoteCopy.RemoteCopy("smb://10.0.0.1/Share/x")
-        assert attempts == [(445, True), (139, False)]
+        # 445 is asked twice: a nameless login, then guest.
+        assert list(dict.fromkeys(attempts)) == [(445, True), (139, False)]
 
     def test_explicit_port_is_honoured(self, monkeypatch):
         attempts = []
@@ -238,6 +249,75 @@ class TestConnection:
         monkeypatch.setattr(RemoteCopy, "SMBConnection", Recording)
         RemoteCopy.RemoteCopy("smb://10.0.0.1:139/Share/x")
         assert attempts == [139]
+
+    class GuestOnly:
+        """Batocera 44's Samba: `map to guest = never`, with a username map that
+        turns the name `guest` (empty password) into its guest account. A login
+        with no name at all is refused."""
+        logins = []
+
+        def __init__(self, username, password, *_args, **_kwargs):
+            self.username, self.password = username, password
+            self.closed = False
+
+        def connect(self, _host, port, **_kwargs):
+            type(self).logins.append((self.username, port))
+            return self.username.lower() == "guest" and self.password == ""
+
+        def close(self):
+            self.closed = True
+
+    def test_an_anonymous_login_that_is_refused_is_retried_as_guest(self, monkeypatch):
+        self.GuestOnly.logins = []
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", self.GuestOnly)
+        copier = RemoteCopy.RemoteCopy("smb://10.0.0.1/Batocera3/roms/mame/")
+        assert copier.conn.username == "guest"
+        assert self.GuestOnly.logins == [("", 445), ("guest", 445)]
+
+    def test_a_reconnect_goes_straight_to_the_login_that_worked(self, monkeypatch):
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", self.GuestOnly)
+        copier = RemoteCopy.RemoteCopy("smb://10.0.0.1/Batocera3/roms/mame/")
+        self.GuestOnly.logins = []
+        copier._reconnect()
+        assert self.GuestOnly.logins == [("guest", 445)]
+
+    def test_a_named_login_is_not_swapped_for_guest(self, monkeypatch):
+        self.GuestOnly.logins = []
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", self.GuestOnly)
+        from marquee.errors import ConfigError
+
+        with pytest.raises(ConfigError, match="as pi"):
+            RemoteCopy.RemoteCopy("smb://pi:secret@10.0.0.1/Share/x")
+        assert {name for name, _port in self.GuestOnly.logins} == {"pi"}
+
+    def test_a_refused_login_says_so_and_is_the_users_to_fix(self, monkeypatch):
+        """It used to read 'connection refused by server' with port 445 wide open,
+        and the page waited for a console that was already on."""
+        from marquee.errors import ConfigError
+
+        class NoOne(self.GuestOnly):
+            def connect(self, _host, port, **_kwargs):
+                return False
+
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", NoOne)
+        with pytest.raises(ConfigError) as caught:
+            RemoteCopy.RemoteCopy("smb://10.0.0.1/Share/x")
+        message = str(caught.value)
+        assert "connection refused" not in message
+        assert "login" in message and "smb://user:password@" in message
+
+    def test_a_refused_attempt_is_closed_not_left_open(self, monkeypatch):
+        made = []
+
+        class Tracking(self.GuestOnly):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                made.append(self)
+
+        monkeypatch.setattr(RemoteCopy, "SMBConnection", Tracking)
+        copier = RemoteCopy.RemoteCopy("smb://10.0.0.1/Share/x")
+        assert [conn.closed for conn in made] == [True, False]
+        assert copier.conn is made[1]
 
     def test_early_failure_leaves_del_harmless(self):
         """__del__ used to touch self.conn before __init__ had set it."""

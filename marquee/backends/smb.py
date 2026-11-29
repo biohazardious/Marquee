@@ -9,6 +9,7 @@ from smb import smb_structs
 from smb.base import NotConnectedError, SMBTimeout
 from smb.SMBConnection import SMBConnection
 
+from ..errors import ConfigError
 from ..reporting import Reporter
 from . import BackendError, CopyBackend, is_leftover, is_managed
 
@@ -297,17 +298,51 @@ class RemoteCopy(CopyBackend):
         else:
             attempts = [(445, True), (139, False)]
 
+        # An address with no user used to log in with no name at all, which Samba
+        # mapped to its guest account. Batocera 44 sets `map to guest = never`
+        # (Windows 11 will not sign a guest session) and maps the name `guest`
+        # instead, so a nameless login is refused there. Trying `guest` next keeps
+        # the plain smb://host/share address working on old and new consoles alike.
+        # A name the user wrote is never swapped for another.
+        logins = [(self.username, self.password)]
+        if not self.username:
+            logins.append(('guest', ''))
+
         errors = []
+        refused = False
         for port, direct_tcp in attempts:
-            conn = SMBConnection(self.username, self.password, 'client', self.server,
-                                 use_ntlm_v2=True, is_direct_tcp=direct_tcp)
-            try:
-                if conn.connect(self.server, port):
-                    self.conn = conn
-                    return
-                errors.append(f'port {port}: connection refused by server')
-            except (socket.error, smb_structs.ProtocolError) as error:
-                errors.append(f'port {port}: {error}')
+            for username, password in logins:
+                conn = SMBConnection(username, password, 'client', self.server,
+                                     use_ntlm_v2=True, is_direct_tcp=direct_tcp)
+                try:
+                    if conn.connect(self.server, port):
+                        self.conn = conn
+                        # A reconnect goes straight to the login that worked.
+                        self.username, self.password = username, password
+                        return
+                except (socket.error, smb_structs.ProtocolError) as error:
+                    errors.append(f'port {port}: {error}')
+                    break  # the port itself failed; another name will not help
+                # pysmb answers False when the server turned the login down. The
+                # port is open; it used to be reported as "connection refused".
+                refused = True
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+        if refused:
+            # Not a console that is switched off: waiting will not change the
+            # answer, so this is the user's to fix rather than one to retry.
+            if self.username:
+                who = f'the login as {self.username}'
+                fix = 'Check the name and password in the library address'
+            else:
+                who = 'a login with no name and one as guest'
+                fix = 'Put a user in the library address'
+            raise ConfigError(
+                f"{self.server} answered but turned down {who}. {fix}: "
+                f"smb://user:password@{self.server}/{self.share_name}/...")
 
         # Returning quietly here used to leave an unusable connection behind and
         # every later call failed with an unrelated error.
@@ -329,7 +364,12 @@ class RemoteCopy(CopyBackend):
 
     def _reconnect(self):
         self.close()
-        self._open_connection()
+        try:
+            self._open_connection()
+        except ConfigError as error:
+            # Mid-run, a refused login is a lost session like any other: the file
+            # in hand fails and is reported, the run is not ended by it.
+            raise ConnectionError(str(error)) from error
 
     def _call(self, method, *args, **kwargs):
         """One call to the share, reconnecting once if the session had dropped.
