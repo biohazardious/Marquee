@@ -1,4 +1,30 @@
 {
+  "$schema": "https://context7.com/schema/context7.json",
   "url": "https://context7.com/biohazardious/marquee",
-  "public_key": "pk_ZAHyuIERBNz2PpjGjmTGF"
+  "public_key": "pk_ZAHyuIERBNz2PpjGjmTGF",
+  "projectTitle": "Marquee",
+  "description": "Marquee is a self-hosted MAME library manager in the shape of Sonarr/Radarr. You pick genres, categories or single games; it tells qBittorrent to fetch only those files from the Pleasuredome ROM and CHD torrents, builds a categorised library with a gamelist.xml for EmulationStation (Batocera, RecalBox, RetroPie), and upgrades it between MAME versions by content signature. Python web UI and the marquee CLI.",
+  "excludeFolders": [
+    "tests",
+    "docs/superpowers",
+    "docs/brand",
+    "docs/screenshots",
+    ".github"
+  ],
+  "excludeFiles": [
+    "ROADMAP.md",
+    "LICENSE"
+  ],
+  "rules": [
+    "Use one MAME version for everything: the romset, mameXXXX.xml, catlist.ini and the CHDs must match. Marquee stops if they disagree unless --ignore-version-mismatch is given.",
+    "Use non-merged ROM sets and merged CHDs. Split and merged ROM sets are not supported, because per-game picking needs self-contained zips.",
+    "In Docker the UI listens on port 8585 (MARQUEE_PORT); outside Docker, marquee --web listens on 8777.",
+    "Every /api/ call needs the API key in the X-Token header. The key comes from MARQUEE_API_KEY, otherwise from api_key in the config volume.",
+    "Set PUID/PGID to the user qBittorrent runs as, since both share the torrent folder.",
+    "Configure remote path mappings (download-client path to local path) when qBittorrent and Marquee see the downloads at different paths, or import finds nothing.",
+    "The torrent folder is the source of truth and keeps seeding; the library is derived from it. Never point the library at the torrent folder itself.",
+    "Hardlinking the library is opt-in and only works on the same filesystem; anything that writes to a hardlinked library ROM also changes the seeded file.",
+    "Run marquee with -n/--dry-run first to see the plan, space needed and missing files; --report plan.json or .csv writes the same plan to a file.",
+    "Marquee does not fix broken ROMs, scrape art, ship any ROM/CHD/BIOS files, or build Software List libraries."
+  ]
 }
