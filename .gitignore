@@ -37,3 +37,6 @@ settings.ini
 # Whatever lands there is yours, and a machine list is 90 MB.
 MameFiles/*
 !MameFiles/README.md
+
+# Superpowers planning notes stay local, they are not project docs.
+docs/superpowers/
