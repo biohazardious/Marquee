@@ -1,0 +1,29 @@
+---
+title: "Starting from nothing"
+description: "Build a first library from an empty folder and a qBittorrent that has never seen a MAME torrent."
+---
+
+Nothing downloaded, an empty library folder, a qBittorrent that has never seen a MAME
+torrent. That is the case the whole thing is shaped around.
+
+1. **Settings** → point **Library** at where the games should end up, fill in the
+   **Download client**, press Test. Leave the ROM and CHD folders at the folder your
+   client downloads into; Marquee finds the set inside it.
+2. **Update console.** No files are needed for this — it reads MAME's own XML and
+   catlist.ini for the release you chose and works out the catalogue. About 12,000
+   games, filed by genre and category; nothing is written yet.
+3. **Library** → filter. By genre, by search, by adult, by year — whatever narrows it
+   to what you actually want.
+4. **⬇ Download.** It reads the release's file table — which means adding the torrent
+   to your client *stopped*, so its own metadata arrives and none of its content — and
+   tells you what that selection costs. 16 Metal Slug games: 936 MB of a 152 GB set.
+   Confirm, and the client fetches those files and skips the other 44,150.
+5. When it finishes, press **Update console** again, read the preview, and start it. The games
+   land under `Genre/Category/machine.zip`, with a `gamelist.xml` and artwork for the
+   console.
+
+Where downloads go is qBittorrent's business, not Marquee's — it is configured there,
+per category. What Marquee needs is to be able to *read* them: if the client reports
+`/data/torrents/...` and this app sees the same files somewhere else, set a remote
+path mapping in Settings. The download drawer says where the client is putting things
+and warns when that path is not visible from here.

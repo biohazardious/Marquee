@@ -1,0 +1,61 @@
+{
+  "$schema": "https://context7.com/schema/docs7.json",
+  "theme": "mint",
+  "name": "Marquee",
+  "description": "A MAME library manager in the shape of Sonarr/Radarr: pick what you want, fetch only those files from the Pleasuredome torrents, and keep a categorised library for EmulationStation current.",
+  "colors": {
+    "primary": "#B9791A",
+    "light": "#F5A524",
+    "dark": "#B9791A"
+  },
+  "favicon": "/images/icon.svg",
+  "appearance": {
+    "default": "dark"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "installation"]
+      },
+      {
+        "group": "Using Marquee",
+        "pages": ["guide/first-library", "guide/pages", "guide/keeping-current"]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/what-it-does",
+          "reference/how-it-works",
+          "reference/cli",
+          "troubleshooting"
+        ]
+      },
+      {
+        "group": "Project",
+        "pages": ["architecture", "development", "credits"]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Docker Hub",
+        "href": "https://hub.docker.com/r/biohazardious/marquee"
+      }
+    ],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/biohazardious/Marquee"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/biohazardious/Marquee"
+    }
+  },
+  "feedback": {
+    "thumbsRating": true,
+    "raiseIssue": true
+  }
+}

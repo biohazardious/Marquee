@@ -1,0 +1,103 @@
+---
+title: "What it does and does not do"
+description: "What Marquee does on the console and in the download client, and what it leaves to other tools."
+---
+
+## What it does
+
+- Parse `mameXXXX.xml`, read the ROM data, and filter out non-working drivers,
+  prototypes, betas, screenless devices, mechanical cabinets and BIOS sets
+- Find the MAME XML and catlist.ini by itself, and refuse to run when the two are for
+  different MAME versions
+- Derive genres and file every machine under `Genre/Category/`
+- Separate ROM and CHD source folders, and a separate destination folder for adult titles
+- List the missing ROM and CHD files, so only what is needed is downloaded
+- Download the matching catlist.ini by itself when it is not already on disk
+- Exclude by ROM name, by genre or by category
+- Dry run, a written report of what is missing, and a free-space check before copying
+- Copy to a local folder, or to a console over SMB, FTP, FTPS or SFTP
+- Sync rather than copy: work out what is new, changed, merely moved, or no longer wanted
+- Relocate a recategorised machine instead of re-copying it
+- Optionally remove destination files the plan no longer wants, for romset upgrades
+
+### On the console
+
+- **Two layouts**: every game under `Genre/Category/`, or every game in one folder —
+  what MAME itself, RetroArch and most frontends read, since none of them look inside
+  subfolders. The adult and console folders stay folders either way. Switching is a
+  transfer of renames: on a test library, 85 games went to one folder and back with
+  nothing copied, and the gamelist followed.
+
+- Write a `gamelist.xml` at the root of the library, so EmulationStation shows
+  *Metal Slug - Super Vehicle-001, 1996, Nazca, 2 players* instead of `mslug` — every
+  field of it is already known, nothing is scraped
+- Place the downloaded artwork beside the games
+- **One game, one ROM**: keep each family's parent and leave its other revisions out.
+  On MAME 0.289 that is 7,538 fewer machines and **80 GB less** — Dragon's Lair alone
+  ships four revisions at 11.5 GB each. A game whose parent did not survive the
+  filters keeps one version, so nothing disappears.
+- **Preferred regions**: pick World, USA, Europe (or any order you like) and a version
+  from anywhere else is left out when the game has one from those; a game released
+  only in Japan stays. MAME's own tags decide it — "(US, set 1)", "(German)",
+  "(Export)" — and a country counts as its continent. On 0.289 that sets aside 1,582
+  versions and loses no game; 97% of the Japanese ones it finds were already on one
+  user's hand-typed exclude list. With one game, one ROM, the first region that has a
+  proper release is the version kept — never a bootleg over the real thing.
+- **What the cabinet can play**: switch on the controls it has — joystick, twin
+  sticks, wheel and pedals, spinner, trackball, light gun, mahjong and casino panel —
+  the buttons per player and the screen's orientation. A game needing anything else
+  goes to Left out, with the reason. "Gamepad" and "Arcade stick" presets included.
+- **A rating on the console**: AntoPISA's `bestgames.ini` score goes into
+  `gamelist.xml` as stars, only where the game has none — a rating you or a scraper
+  gave is kept. The Library sorts by it too.
+- **The console's own MAME**: Batocera ships its own, often a few releases behind the
+  set, and older full sets are not published. Name it in Settings and every game is
+  held to that release's XML: machines it does not have go under
+  `ZZ-Version-Mismatch/`, games whose zip lacks a ROM it still asks for under
+  `ZZ-Missing-ROM/`, genre and category kept inside. On a 0.289 library under
+  Batocera's 0.285 that was 714 and 67 of 10,022 — the other 9,241 run as they are,
+  since MAME finds a ROM by CRC. Nothing is copied or deleted: they move by rename,
+  and move back when the console catches up.
+- **An ignore list** for what is in the library but not Marquee's — a BIOS pack's
+  `neogeo.zip`, `pgm.zip` and friends at the top level, for the older libretro cores.
+  Never deleted, moved or counted. `*.zip` covers every zip at the top level and
+  nothing below it; the update preview's delete list adds files with one click.
+
+### Acquisition
+
+- Read the Pleasuredome index and list every published set, its version and its magnet
+- Drive qBittorrent over its Web API: add a release, select exactly the files your
+  filters want, and leave the other 32,000 at priority 0
+- Cost a download before starting it, to the byte — including the pieces BitTorrent
+  makes you fetch for files you did not ask for
+- Work out a version upgrade from content signatures, so seven releases cost the same
+  as one and only the machines you keep are considered
+- Hardlink the categorised library out of the torrent folder when they share a
+  filesystem, so the library costs no extra space and seeding carries on
+- Rewrite the download client's view of a path into yours, for when it runs in another
+  container or on another host — qBittorrent's side picked from the folders it already
+  uses, yours with the folder browser
+- Say how long a fetch will take, at the pace Marquee's own downloads have run
+- Give the torrent folder's space back once the library has the files (Activity →
+  Reclaim), with each torrent's ratio and seeding time in view; files that no plan
+  uses any more are named, and go only with a second, separate confirmation
+- A console that is off is not an empty library: the plan stops and says so, and
+  Marquee knocks on the share once a minute and plans by itself when it answers
+
+### A file that is there is not a file that is finished
+
+qBittorrent allocates every selected file at its full size before a byte of it
+arrives, so a torrent folder half-way through a download holds thousands of zips that
+are the right size and nothing but zeros. Marquee reads the last 128 bytes of every
+zip (the end-of-archive record has to be there) and the first 8 of every CHD (its
+header) before calling a file downloaded -- a fraction of a second for 14,000 files.
+Anything that fails is "downloading", not "on disk", and is never copied.
+
+## What it does not do
+
+- Fix broken ROMs or rebuild sets — use a ROM manager such as clrmamepro or RomVault
+- Scrape box art, videos or metadata — use Skraper or EmulationStation's own scraper
+- Include, host, seed or link to any ROM, CHD or BIOS file. It works with the sets you
+  already have, or that your own download client fetches
+- Handle Software List sets. They are indexed so you can see them, but the library is
+  arcade only

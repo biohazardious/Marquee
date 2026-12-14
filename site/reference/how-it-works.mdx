@@ -1,0 +1,120 @@
+---
+title: "How it works"
+description: "Syncing, CHDs, MAME support files, picking a MAME version and the .marquee.json manifest the destination keeps."
+---
+
+## Syncing
+
+A run does not copy blindly. It indexes the destination first and works out, per file,
+which of the five things above to do with it. A file that is not where it belongs but
+is somewhere else at the destination under the same name is a rename, so a
+recategorised machine costs a directory operation rather than its own size — on a real
+0.282 set, two renamed folders holding 79 files and 12 GB resynced in **0.3 seconds
+with nothing written**, against about forty seconds of disk traffic for a plain copy.
+
+`--no-compare` skips the destination index and copies the old way. Over SMB the index
+costs one directory listing per folder rather than one per file.
+
+## CHDs
+
+Disks are located by name, not by folder. MAME searches a clone's parent set as well as
+the clone itself, so CHD collections routinely keep a clone's own disk inside the
+parent's folder — `zokuoten/zokuotena.chd` rather than `zokuotena/zokuotena.chd`.
+Looking for a folder named after the machine therefore reports those clones as missing
+when the file is right there; on a 0.282 arcade set that was 101 of 101
+reported-missing CHDs.
+
+At the destination each machine gets the disks it actually needs:
+
+- a clone whose `<disk>` has a `merge` attribute shares the parent's file, so it is
+  placed under the parent's name and MAME's parent lookup finds it — copying a
+  multi-gigabyte disk twice is the only alternative;
+- a clone without `merge` has a disk of its own and gets its own folder.
+
+Only the named disks are copied, so a source folder holding several clones' disks no
+longer drags all of them along.
+
+## MAME support files
+
+Only **catlist.ini** is needed. The other two files this project used to ask for carry
+no information it cannot work out on its own:
+
+- `genre.ini` is the leading component of every catlist.ini section (`Arcade: Maze /
+  Misc.` → `Maze`). Checked against MAME Extras 0.252 (48 genres, 45,379 machines) and
+  0.289 (59 genres, 50,368 machines) — both match exactly, so it is derived instead of
+  read. Note the separator is `" / "` and not a bare slash: a genre can contain one of
+  its own, as in `Game Console/Computer` or `Videocassette Player/Recorder`.
+- `screenless.ini` lists the machines the XML gives no `<display>` element, so it is
+  derived from the XML itself. This also means it can never be out of step with your
+  romset. Point `screenless_ini` at an old copy and Marquee will compare the two and
+  report any difference.
+- `category.ini` was never read at all.
+
+`catlist.ini` and `mameXXXX.xml` are looked for next to the package, in `./MameFiles/`,
+beside each other, and in the usual MAME locations (`~/.mame`, `/usr/share/mame`,
+Batocera, RetroPie, Recalbox). If no XML turns up and `mame` is on PATH, `mame
+-listxml` is used to produce one. Both carry a version stamp — `;; CATLIST.ini 0.252 /
+... / MAME 0.252 ;;` and the XML's `build` attribute — which are compared before
+anything else happens.
+
+A catlist.ini for **another** release is skipped rather than used: it is found first,
+files machines under categories they have since moved out of, and the run then stops
+on a mismatch over a file nobody remembered putting there. Marquee says which one it
+ignored and fetches the matching one instead. Only `--offline`, with nothing else to
+use, falls back to it — and says so.
+
+## Picking a MAME version
+
+Tell it which MAME release your romset is and both the machine list and the categories
+are fetched for exactly that release — nothing to download by hand, nothing to keep in
+step. The **MAME release** field on the Settings page lists every version that has
+both; left on *Automatic*, the release is read off the source folder's name, which
+is how Pleasuredome names its sets ("MAME 0.289 ROMs (non-merged)" means 0.289), so
+a fresh install with the torrent folder pointed at needs nothing chosen at all.
+
+```
+marquee --list-versions
+marquee --mame-version 0.289 --web
+```
+
+Support files come from [AntoPISA/MAME_SupportFiles][supportfiles], whose commits are
+tagged with the MAME version they carry, and the machine list from
+[AntoPISA/MAME_Dats][dats]. The downloaded file's own header is checked against the
+version that was asked for, so a reorganised archive cannot quietly hand over another
+romset's categories.
+
+The two repositories do not move together, so a version can be categorisable but not
+parsable: at the time of writing **17 of 28 published versions** have both, and 0.288
+is one of those that does not. `--list-versions` says which and why rather than hiding
+them, and any version still works if you supply the XML yourself or generate it with
+`mame -listxml`. That history reaches back to **MAME 0.262**; for anything older, take
+the MAME Extras pack for your version from [progetto-SNAPS][extras] and drop
+catlist.ini in `./MameFiles/`. `--offline` turns the network off entirely.
+
+The XML parse is cached under `~/.cache/marquee` (inside the container, `/config/cache`),
+keyed on the file's size and timestamp, so only the first run pays for it.
+
+## What the destination remembers
+
+After every transfer a small `.marquee.json` is written into the destination root:
+
+```json
+{ "mame_version": "0.282",
+  "settings": { "blacklist_genres": [], "blacklist_categories": [] },
+  "stats": { "machines": 9914, "bytes": 280513 },
+  "history": [ { "date": "...", "from": "0.279", "to": "0.282", "copied": 412, "moved": 79 } ] }
+```
+
+It is what lets the app open and say *this console holds MAME 0.282, 9,914 machines,
+synced on Tuesday* instead of asking, and it tells a fresh install apart from an
+upgrade. The filters travel with the set, so pointing at a destination can load back
+the selection it was built with — handy after a reinstall, or to copy one console's
+setup to another.
+
+Only `.zip` and `.chd` files are ever considered this tool's business. A destination is
+somebody's console folder: scraped artwork, `gamelist.xml`, ES metadata and the record
+itself are never counted as leftovers and never removed.
+
+[dats]: https://github.com/AntoPISA/MAME_Dats
+[extras]: https://www.progettosnaps.net/support/
+[supportfiles]: https://github.com/AntoPISA/MAME_SupportFiles

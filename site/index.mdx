@@ -1,0 +1,80 @@
+---
+title: "Marquee"
+description: "A MAME library manager in the shape of Sonarr/Radarr: pick genres, categories or single games, fetch only those files from the Pleasuredome torrents, and keep a categorised library for EmulationStation current."
+---
+
+<Frame>
+  <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/library.png" alt="Marquee's Library page: a poster grid of fighting games already on the console — Street Fighter III, Killer Instinct, Mace, War Gods, The King of Fighters — with captioned filters for genre, download state, emulation quality and adult titles" />
+</Frame>
+
+A MAME library manager in the shape of Sonarr/Radarr: you declare what you want, it
+acquires only that, keeps it categorised, and moves it forward a version at a time
+without re-downloading the world.
+
+Pleasuredome publishes MAME as two enormous torrents — 163 GB of ROMs and 1.13 TB of
+CHDs. Most of it is machines that do not work, are prototypes, are mechanical, or are
+in genres you would never play. Marquee works out which files you actually want,
+tells the download client to fetch only those, and builds a categorised library out of
+the result.
+
+| | Published | Fetched |
+|---|---:|---:|
+| MAME 0.289 ROMs (non-merged) | 163.2 GB | 51.1 GB |
+| MAME 0.288 CHDs (merged) | 1.127 TB | 292.5 GB |
+| **Total** | **1.290 TB** | **343.5 GB** |
+
+Upgrading is cheaper still. Moving a 0.282 library to 0.289 — seven releases — changes
+244 machines and adds 877, which is **4.46 GB** rather than 163 GB.
+
+Those are measured figures, not estimates. See [Architecture](/architecture)
+for how they are arrived at and why the approach works.
+
+It is built for EmulationStation systems like Batocera, RecalBox and RetroPie, but works
+anywhere you need a categorised MAME set.
+
+## At a glance
+
+- **Choose by genre, category or single game.** One tree, shaped like the folders on
+  your console, with the game count and the gigabytes each choice costs.
+- **Fetch only what you chose.** Marquee narrows the Pleasuredome torrents in
+  qBittorrent to the files you picked, prices it before anything starts, and never
+  deselects a file you are already seeding.
+- **Upgrade a release at a time.** It compares two MAME catalogues and fetches only the
+  machines whose bytes changed.
+- **Prove what is on the console.** Every zip is read against the release's CRCs, and
+  every disk can be hashed against the torrent's own pieces — a copy that stopped
+  half-way is found, not assumed.
+- **Write straight to the console.** A local folder, SMB, FTP or SFTP; a
+  `gamelist.xml` that keeps EmulationStation's favourites and play counts; title
+  screens from libretro-thumbnails, matched by name, no scraper.
+- **Run it anywhere.** One Docker image for amd64 and arm64, no database, a web UI that
+  works from a phone. See [Installation](/installation).
+
+## Screenshots
+
+<Columns cols={2}>
+  <Frame caption="**Overview**: one answer to \"where does my console stand?\", three figures that open their pages, and a list of problems only when there is one.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/overview.png" alt="Overview: your console has every game you picked — 10,022 games on the console, nothing to download, 266.8 GB free, and the last updates" />
+  </Frame>
+  <Frame caption="**Every game**: title screen, year, manufacturer, controls, screen, the folder it goes to, and whether its files match the release.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/game-details.png" alt="A game's details: Street Fighter III 3rd Strike with its title screen, year, controls, screen, and where it is filed" />
+  </Frame>
+  <Frame caption="**Selection**: the rules on the left, the tree on the right: tick a genre, a category or one game; the counts and sizes are what that choice costs.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/selection.png" alt="Selection: the rules beside the genre tree, with the Shooter genre open to its categories, each with a tick box, a game count and a size" />
+  </Frame>
+  <Frame caption="**Update console**: what an update will do, in one sentence and in five rows, before anything is written to the console.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/update.png" alt="The update preview: one sentence saying what will happen, then what is copied, replaced, moved, deleted and left alone, before anything runs" />
+  </Frame>
+  <Frame caption="**Settings**: the three connections, each with a Test; everything a first run can leave alone folded under Advanced.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/settings.png" alt="Settings: where the romset is, the console's library address with a Test button, how games are filed, gamelist.xml and artwork" />
+  </Frame>
+  <Frame caption="**On a phone**: the same pages, laid out for a small screen.">
+    <img src="https://raw.githubusercontent.com/biohazardious/Marquee/master/docs/screenshots/phone-overview.png" alt="Overview on a phone" />
+  </Frame>
+</Columns>
+
+<Note>
+Marquee ships no ROMs, no disk images and no MAME data. It reads the machine list
+MAME itself publishes, the category files the MAME community maintains, and whatever
+your own download client has fetched. See [Credits](/credits).
+</Note>

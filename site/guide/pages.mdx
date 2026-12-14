@@ -1,0 +1,82 @@
+---
+title: "The pages"
+description: "The five pages of the web UI and the Update console action: Overview, Library, Selection, Activity and Settings."
+---
+
+A dark web UI with five pages in the sidebar and one action, **Update console**, in
+the top bar on every page:
+
+- **Overview** — where the console stands and what to do next. One line at the top
+  worked out from the figures ("Your console has every game you picked", "Your
+  selection changed", "2.9 GB ready to go to the console") with the one button that
+  moves things on; three figures — games on the console, games still to download,
+  free space on the console — each opening its page; a **Needs attention** list that
+  appears only when something does (a newer MAME release, a library folder that is not
+  there, a console switched off, too little space); and the last few updates.
+  It is the page the app opens on. The status bar under the top bar says what is
+  happening *right now* -- "Updating the console 1.1 GB of 2.9 GB · 118 MB/s · 15s
+  left · mslug.zip", "Checking the library 4,210 of 10,223", "Stopped: no space left
+  on device" -- with the download client beside it: unreachable and why, connected,
+  or "Downloading 1 release · 11.9 MB/s · 38 GB left · 55m left".
+  From here, **To download** lists the games the selection asks for that are not on
+  disk yet, grouped by genre and priced from the release torrent, with a button that
+  asks the download client for exactly those. It is also where you move the library to
+  a newer MAME release: it compares the two catalogues and fetches only the machines
+  whose bytes actually changed.
+- **Library** — every machine the selection covers, downloaded or not, as a poster
+  grid or a dense table. On a fresh install that is the whole catalogue: nothing is on
+  disk, and the point of the page is choosing what should be.
+  Title screens come from libretro-thumbnails, matched by MAME's own description, so
+  there is no scraper and no lookup table; **Artwork** downloads them all so the
+  page loads from disk and works offline, and the grid redraws itself when it
+  finishes. Filter by genre, by sync state, or by whether a title is adult. Click a
+  game for year, manufacturer, players, controls, screen type and resolution, where it
+  will be filed, its files and its other revisions. Each game has its own link
+  (`#library/mslug`). Filter by condition, too: everything listed passes MAME's
+  working filter, but 3,229 of the 11,993 run with something imperfect about them and
+  each one says what. **Download** asks the client for exactly what the filters are
+  showing — it prices it first, and nothing is fetched until you say so.
+- **Selection** — what goes in, in two tabs.
+  **Included** has the **Rules** on the left — the console's MAME, preferred regions,
+  one game one ROM, adult titles, and the controls the cabinet has — and on the right
+  one tree shaped like the library on disk: genre → category → game, and then a branch
+  named after your adult folder holding the same genres and categories underneath it.
+  Every row is a tick box with its game count and size. Untick a genre, a category, or
+  a single game; tick it again to put it back, then **Save** (the rules and the tree
+  are saved together). The counts are what the selection asks for, not what happens to
+  be downloaded, so the tree means something on a fresh install. It takes the
+  library's filters too — genre, condition, adult, downloaded or not — and when one is
+  set the tree becomes a flat list of what matched, with **Leave all out** / **Put all
+  back** acting on the whole match. Dropping every imperfectly emulated game is 11,993
+  → 8,764 games and 494.9 → 322.6 GB. Unticking something that is already on the
+  console is a deletion waiting to happen, so the heading says so at once -- "· 312 in
+  the library · 4.1 GB to delete" -- and nothing goes until "Also delete" is ticked in
+  the update preview.
+  **Left out** is everything that is not in the library, in the same tree. Six
+  reasons: five are the working filters (no screen, a driver that does not run, a BIOS
+  set, a prototype) and are there so the question has an answer; the sixth is the games
+  you excluded by name, and those have a **Put back** on them.
+- **Activity** — the running job, the download queue, reclaiming the space of finished
+  torrents, and the log. Under it, **About**: **Check the library** (and the deep
+  check against the torrent's piece hashes), what the library on disk records, which
+  XML and catlist are in use, the releases Pleasuredome lists, and which Marquee this is.
+- **Settings** — the three connections: where the romset is, the console (the library
+  address, how games are filed, gamelist.xml and artwork), and the download client
+  (with a Test button). Everything a first run can leave alone — the CHD folder, the
+  MAME release, hardlink or copy, folder names, files to leave alone, remote path
+  mappings — is under **Advanced**, closed by default. Only the ROM folder and the
+  library are required: the CHD folder defaults to the ROM folder (the disks are found
+  inside it), and the MAME release to whatever the source folder's name says.
+  The Library field has a **Test** button: for a share on the console
+  (`smb://192.168.1.20/Batocera3/roms/mame`) it connects and reads the top level --
+  "Reached 192.168.1.20, share Batocera3: 48 entries (Music, Multiplay, …)" -- since
+  the folder picker can only walk this machine's own disks.
+  An address with no user logs in as guest: a nameless login first, then the name
+  `guest`, which Batocera 44 and later need (they set `map to guest = never`). A
+  share that wants a real account takes `smb://user:password@host/share/...`.
+
+**Update console** never writes anything by itself. It works out what the selection
+needs (again, only if the selection changed since last time) and opens the update
+preview: one sentence saying what will happen ("782 moves on the console. Nothing is
+downloaded or deleted."), what is copied, replaced, renamed, deleted or left alone,
+and the button that starts it. See [What an update will do](/guide/keeping-current#what-an-update-will-do).

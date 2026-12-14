@@ -1,0 +1,69 @@
+---
+title: "Credits and licence"
+description: "The projects Marquee is built on, and its GPL-3.0 licence."
+---
+
+## Credits and upstream sources
+
+Marquee is a thin layer over other people's work. It bundles none of it and fetches
+what it needs on demand.
+
+- **[MAME][mame]** and MAMEdev — the emulator and, through `-listxml`, the machine
+  data everything here is derived from: ROM and disk lists, CRCs, driver status,
+  displays, inputs and parent/clone relationships. MAME is licensed GPL-2.0-or-later.
+- **[AntoPISA / progetto-SNAPS][snaps]** — `catlist.ini`, the category file that gives
+  every machine its genre and category, and so the entire folder layout. Fetched
+  version-matched from [MAME_SupportFiles][supportfiles]; the machine list comes from
+  [MAME_Dats][dats]. Neither is bundled here.
+- **[Pleasuredome][pd]** — the MAME torrents and their datfiles. Marquee reads the
+  public index to learn what has been published and hands the magnet to your own
+  client; it hosts nothing and seeds nothing.
+- **[libretro-thumbnails][thumbs]** — title screens, snapshots, box art and logos,
+  named after MAME's own `<description>`, which is why no scraper is needed.
+- **[qBittorrent][qbt]** — the download client driven over its Web API v2.
+- **EmulationStation** and the [Batocera][batocera], [RetroPie][retropie] and
+  [Recalbox][recalbox] projects — the `gamelist.xml` format and the folder conventions
+  the library is written for.
+- **[Sonarr][sonarr] and [Radarr][radarr]** — the shape of the thing: a library you
+  declare, a client that fetches it, and a page that tells you what is missing.
+- [pysmb][pysmb] and [paramiko][paramiko] for the SMB and SFTP destinations.
+
+[mame]: https://www.mamedev.org/
+[snaps]: https://www.progettosnaps.net/
+[extras]: https://www.progettosnaps.net/support/
+[supportfiles]: https://github.com/AntoPISA/MAME_SupportFiles
+[dats]: https://github.com/AntoPISA/MAME_Dats
+[pd]: https://pleasuredome.github.io/pleasuredome/mame/index.html
+[thumbs]: https://github.com/libretro-thumbnails/libretro-thumbnails
+[qbt]: https://www.qbittorrent.org/
+[batocera]: https://batocera.org/
+[retropie]: https://retropie.org.uk/
+[recalbox]: https://www.recalbox.com/
+[sonarr]: https://sonarr.tv/
+[radarr]: https://radarr.video/
+[pysmb]: https://github.com/miketeo/pysmb
+[paramiko]: https://www.paramiko.org/
+
+## Licence
+
+GNU General Public License v3.0 or later. See [LICENSE](https://github.com/biohazardious/Marquee/blob/master/LICENSE).
+
+```
+Marquee — a MAME library manager
+Copyright (C) 2026 Baybars HAZAR (Biohazardious) and contributors
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+```
+
+GPLv3 is the same licence Sonarr, Radarr and the rest of that family use, which felt
+like the right company to keep.
+
+The licence covers Marquee's own code. MAME, the support files, the thumbnails and
+anything you download with it belong to their respective authors and carry their own
+terms. You are responsible for having the right to the ROMs you point this at.

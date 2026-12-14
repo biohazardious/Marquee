@@ -1,0 +1,50 @@
+---
+title: "Command line and settings"
+description: "Every marquee CLI option, dry runs and reports, and the settings.ini file."
+---
+
+## Command line
+
+Everything the web UI does can be done without it.
+
+```
+marquee [--config settings.ini] [--setup] [--web [--host H] [--port N] [--open]]
+        [--rom-dir DIR] [--chd-dir DIR] [--dest DIR|smb://...]
+        [--mame-version X.XXX] [--list-versions]
+        [--xml mame0252.xml] [--catlist catlist.ini] [--mame-binary mame]
+        [--fetch-support-files] [--offline] [--ignore-version-mismatch]
+        [--no-cache] [--refresh-cache]
+        [-n|--dry-run] [-y|--yes] [-q|--quiet] [--report plan.json]
+        [--delete-orphans] [--no-compare] [--allow-mature|--no-mature]
+```
+
+`--setup` asks for the three paths that cannot be guessed and writes a settings.ini for
+you; running with nothing configured offers the same thing. The paths can also be given
+entirely on the command line, in which case no settings.ini is needed at all:
+
+```
+marquee --rom-dir ~/mame/roms --chd-dir ~/mame/chds --dest /media/batocera/roms/mame -n
+```
+
+`--dry-run` reports the plan — how many machines, how many files, how much space, what
+is missing, and what would actually be transferred against what is already at the
+destination — and stops. `--report` writes the same thing to a `.json` or `.csv` file,
+so the missing-ROM list can be fed to whatever you download with. Before copying
+starts, the space the run needs is compared against what is free at the destination.
+
+By default `settings.ini` is read from the folder the package lives in, and relative
+paths inside it are resolved against that same folder, so it can be run from anywhere.
+`MameCleaner.py` in the checkout is the same entry point under its old name and takes
+the same flags.
+
+**Use one MAME version for everything**: a 0.251 romset wants `mame0251.xml`, the 0.251
+catlist.ini and the 0.251 CHDs. Marquee checks this and stops if they disagree.
+**Non-merged** ROM sets are strongly recommended — each zip is then self-contained,
+which is what makes per-game picking work.
+
+## Settings
+
+`settings.ini` holds the paths, the selection and the download client. Copy
+[settings.ini.example](https://github.com/biohazardious/Marquee/blob/master/settings.ini.example) and edit it, run `marquee --setup`, or
+just use the Settings page — it writes the same file. In Docker it lives in the
+`CONFIG` volume, beside the API key and the caches.

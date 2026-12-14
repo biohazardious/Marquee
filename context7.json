@@ -4,16 +4,8 @@
   "public_key": "pk_ZAHyuIERBNz2PpjGjmTGF",
   "projectTitle": "Marquee",
   "description": "Marquee is a self-hosted MAME library manager in the shape of Sonarr/Radarr. You pick genres, categories or single games; it tells qBittorrent to fetch only those files from the Pleasuredome ROM and CHD torrents, builds a categorised library with a gamelist.xml for EmulationStation (Batocera, RecalBox, RetroPie), and upgrades it between MAME versions by content signature. Python web UI and the marquee CLI.",
-  "excludeFolders": [
-    "tests",
-    "docs/superpowers",
-    "docs/brand",
-    "docs/screenshots",
-    ".github"
-  ],
-  "excludeFiles": [
-    "ROADMAP.md",
-    "LICENSE"
+  "folders": [
+    "site"
   ],
   "rules": [
     "Use one MAME version for everything: the romset, mameXXXX.xml, catlist.ini and the CHDs must match. Marquee stops if they disagree unless --ignore-version-mismatch is given.",

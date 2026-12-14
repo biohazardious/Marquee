@@ -1,0 +1,77 @@
+---
+title: "Development"
+description: "The package layout, running from a checkout, releasing and the test suite."
+---
+
+```
+marquee/
+    config.py      Config dataclass, settings.ini reading and writing
+    sources.py     finding MAME data, version headers, streaming parse, parse cache
+    fetch.py       downloading version-matched support files
+    catalog.py     filtering, screenless/genre derivation, categories, folder names
+    plan.py        deciding what to copy, free space, reports
+    sync.py        diffing a plan against what is already at the destination
+    verify.py      reading what a zip actually holds and checking it against the release
+    art.py         title screens from libretro-thumbnails, cached locally
+    gamelist.py    the file EmulationStation reads
+    manifest.py    .marquee.json: what the destination remembers
+    pipeline.py    build_plan() and execute(), the whole job with no terminal attached
+    acquire.py     mapping wanted machines onto file indices inside a torrent
+    acquisition.py what a download would cost, and driving a client to make it
+    indexers/      the Pleasuredome index and release datfiles
+    download/      the qBittorrent Web API client
+    backends/      local, SMB, FTP and SFTP destinations
+    reporting.py   Reporter protocol: terminal, collecting, silent
+    errors.py      MarqueeError and its subclasses
+    cli.py         flags, prompts, printing, exit codes
+    web/           server.py, application.py (+ settings, downloads, releases, tasks),
+                   job.py, views.py and a single-page front end
+```
+
+Nothing below `cli.py` prints, prompts or calls `sys.exit`; it reports through a
+`Reporter` and raises `MarqueeError`. Planning and copying are separate calls, so a
+caller can show the plan and decide before anything is written:
+
+```python
+from marquee import Config, pipeline
+
+config = Config(rom_dir="~/mame/roms", chd_dir="~/mame/chds",
+                copy_path="/media/batocera/roms/mame")
+plan, resolution = pipeline.build_plan(config)        # copies nothing
+print(len(plan.items), plan.missing_roms)
+summary = pipeline.execute(plan, config)              # only if you decide to
+```
+
+Pass a `Reporter` subclass to either call to receive progress and messages instead of
+having them printed.
+
+## Releasing
+
+CI runs the tests on Python 3.9 and 3.13 for every push and pull request, and pushes
+the image for `master` and tags. Two repository secrets make the push possible:
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (an access token from Docker Hub's
+Account settings → Security). To publish a version: bump `version` in
+`pyproject.toml`, then
+
+```bash
+git tag v0.4.0 && git push origin v0.4.0
+```
+
+## Tests
+
+```
+pip install -e ".[dev]"
+pytest
+```
+
+The suite runs against a small synthetic romset in `tests/fixtures/`, so it needs no
+MAME data of its own. Where it makes a claim about the real MAME Extras files — that
+genre.ini is redundant, for instance — it checks that against `MameFiles/` when you
+have put the real thing there, and skips it otherwise. The front end has no build step
+and no framework; its modules are checked by the suite too.
+
+Tested on Linux and Batocera; it should work on RecalBox, RetroPie and other distros.
+
+See [docs/ARCHITECTURE.md](/architecture) for the design and the measurements
+behind it, and [docs/ROADMAP.md](https://github.com/biohazardious/Marquee/blob/master/docs/ROADMAP.md) for what was built, what was measured
+and rejected, and what is deliberately not being done.

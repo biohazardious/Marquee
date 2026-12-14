@@ -1,0 +1,91 @@
+---
+title: "Troubleshooting"
+description: "Fixes for emptied folders in the container, half-copied disks, a light library, qBittorrent errors and an unreachable download client."
+---
+
+## The container shows a folder the host has emptied
+
+A Docker bind mount resolves to an inode when the container starts, not to a path. So
+renaming the library folder on the host — or deleting and recreating it — leaves the
+container looking at the old directory, with its old contents, for as long as it runs.
+The host shows an empty folder, the app shows 28 genres, and neither is lying.
+
+```bash
+docker compose up -d --force-recreate     # re-resolves every mount
+```
+
+It is worth knowing which way round it went: if the old folder was renamed rather than
+deleted, the files are still there under the new name, and the mount is what was
+keeping them reachable.
+
+## A disk was copied while it was still downloading
+
+A torrent client fetches the first and last pieces of a file early, so a 14 GB disk at
+0.4% already carries its CHD header and a zip its end-of-archive record. Marquee used
+to take either as proof the file was finished and copied it into the library as zeros
+of exactly the right size, which the size-based comparison would never question again.
+
+Since 0.5.1 a plan asks the download client, file by file, what is still arriving
+(a torrent reads 100% once its unwanted files are deselected, so a disk deselected at
+96% is exactly the one to ask about); those wait, marked *partial*, until the next
+plan. Without a client, the body of each source file is sampled for runs of zeros.
+
+If a transfer ran against a half-fetched set before this, run **Check the library**.
+It opens every disk as well as every zip. A zero-filled sample is held against the
+finished copy in the download folder — the same bytes there mean the disk is
+genuinely like that, since real CHDs carry runs of zeros too — and a disk that
+differs is *damaged*, which the next transfer replaces. **Deep check** goes further:
+it reads every disk in full and hashes it against the torrent's own piece hashes,
+which is the one exact answer, at the cost of reading the whole library once.
+
+## The library is lighter than the selection says, and the Wanted page shows nothing
+
+The selection wants CHDs and none have been fetched. Before 0.5.1 the Wanted page
+only priced zips, so with every zip accounted for it said *nothing to fetch* while
+hundreds of disks were missing, and the library sat a hundred gigabytes short. The
+Overview's Health panel now says so directly: *CHD folder — no CHD set under
+/downloads yet — N wanted disks are neither there nor in the library*, and **What would
+it cost?** on the Wanted page quotes the disks from the CHD set alongside the zips from
+the ROM set. Disks already in the library are not fetched again.
+
+Marquee reads the ROM and CHD sets from the folders in Settings, or from a torrent
+folder one level below them — never deeper. A backup of the full set kept further
+down (`/downloads/mame/…`) is left alone on purpose: a plan that read from it would tie
+the library to a folder Marquee does not manage. Point the CHD folder at such a set
+explicitly if that is what you want.
+
+## qBittorrent says "error" as soon as a download starts
+
+First check ownership. Marquee and qBittorrent write into the same torrent folder,
+so they should run as the same user: give Marquee the `PUID`/`PGID` qBittorrent uses
+(on TrueNAS apps that is often `568`). qBittorrent's own log (Tools → Log) says
+"Permission denied" when this is the problem, and a `chown` of the torrent dataset's
+root back to qBittorrent's user fixes an instance that has already been bitten.
+Versions before 0.5.0 took ownership of `/downloads` themselves at start-up; this
+one does not touch it.
+
+Downloads land where **qBittorrent** puts them -- its default folder, or the
+`marquee` category's folder -- and Marquee never changes that. An "error" state the
+moment a torrent starts is nearly always that folder not existing, or not being
+writable, *inside qBittorrent's own container*. Fix it there (a folder it can write
+to, or the category's save path in its settings); Marquee's Download folder setting
+has nothing to do with it.
+
+What Marquee's settings decide is only how *it* finds those files afterwards, and
+normally that takes one setting: the **Download folder**, the torrent folder as this
+container sees it. Each torrent's folder is looked for **by name** inside it, so
+qBittorrent may call the same folder `/data/torrents/MAME 0.289 ROMs (non-merged)`
+and Marquee `/downloads/MAME 0.289 ROMs (non-merged)` and nothing needs writing
+down. A **remote path mapping** (`qBittorrent's path -> this app's path`, one per
+line) is only for when that lookup cannot work. The Test button beside the client
+settings says where a new download would land, how Marquee sees it and whether it
+can; if an earlier Marquee left the `marquee` category pinned to a folder qBittorrent
+cannot use, the same result offers a one-click reset to qBittorrent's default folder.
+
+## The UI is reachable but the download client is not
+
+The client is reached from wherever Marquee runs. In Docker that is the container, so
+`localhost` means the container itself — use the host's address, or put both on the
+same Docker network. **Test** in Settings reports what went wrong, and on success says
+which qBittorrent answered and where it is downloading to; if that folder is not one
+this app can read, set a remote path mapping beside it.
